@@ -66,7 +66,7 @@ const obs = crearOBS({
 const enviarMedios = () => enviar('medios', ajustes.medios);
 
 function estadoCompleto() {
-  return { obs: obs.estado, graficos, medios: ajustes.medios, ajustes: { obsUrl: ajustes.obsUrl, hayClave: !!ajustes.obsClave, duracion: ajustes.duracion, obsAuto: ajustes.obsAuto !== false }, red: red(), version: VERSION };
+  return { arranque: module.exports.arranqueOBS ? module.exports.arranqueOBS() : '', obs: obs.estado, graficos, medios: ajustes.medios, ajustes: { obsUrl: ajustes.obsUrl, hayClave: !!ajustes.obsClave, duracion: ajustes.duracion, obsAuto: ajustes.obsAuto !== false }, red: red(), version: VERSION };
 }
 function red() {
   const ips = [];
@@ -282,4 +282,4 @@ servidor.listen(PUERTO, '0.0.0.0', () => {
   if (module.exports.alListo) module.exports.alListo();
 });
 
-module.exports = { PUERTO, alListo: null, alError: null, estadoOBS: () => obs.estado };
+module.exports = { PUERTO, alListo: null, alError: null, estadoOBS: () => obs.estado, arranqueOBS: null };

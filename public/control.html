@@ -181,6 +181,18 @@
   <div class="botones"><button class="b pildora" data-cerrar>Cancelar</button><button class="pildora negro" id="ajGuardar">Conectar</button></div>
 </dialog>
 
+<dialog id="dlgObs">
+  <h3>MMMlive no se conecta con OBS</h3>
+  <ol class="pasos">
+    <li>Busca el ícono de <b>OBS</b> junto al reloj de Windows (puede estar en la flechita <b>^</b>) y haz doble clic para ver OBS.</li>
+    <li>En OBS: <b>Herramientas → Ajustes del servidor WebSocket</b>.</li>
+    <li>Marca <b>«Habilitar servidor WebSocket»</b> y presiona <b>Aceptar</b>. No cambies la contraseña: MMMlive pone la suya.</li>
+    <li>En unos segundos arriba dirá <b>«OBS conectado»</b>. Esto se hace una sola vez.</li>
+  </ol>
+  <p class="nota">Si OBS ya estaba abierto antes que MMMlive: ciérralo y vuelve a abrir MMMlive, para que lo abra él.</p>
+  <div class="botones"><button class="pildora negro" data-cerrar>Entendido</button></div>
+</dialog>
+
 <dialog id="dlgAyuda">
   <h3>Cómo se usa MMMlive</h3>
   <ol class="pasos">

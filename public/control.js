@@ -36,7 +36,13 @@
     const o = E.obs;
     const eo = $('estadoObs');
     eo.className = 'estado-obs' + (o.conectado ? ' ok' : '');
-    eo.querySelector('span').textContent = o.conectado ? 'OBS conectado' : (o.error || 'Conectando con OBS…');
+    let msg = o.error || 'Conectando con OBS…';
+    if (!o.conectado && /no está abierto/.test(msg)) {
+      if (E.arranque === 'sin-obs') msg = 'No se encontró OBS en esta PC. Instálalo desde obsproject.com.';
+      else if (E.arranque === 'abierto-por-mmmlive') msg = 'Abriendo OBS… Si tarda más de 30 s, toca aquí.';
+      else if (E.arranque === 'ya-abierto') msg = 'OBS ya estaba abierto con otro control remoto. Toca aquí.';
+    }
+    eo.querySelector('span').textContent = o.conectado ? 'OBS conectado' : msg;
     eo.title = o.conectado ? '' : (o.error || '');
 
     const vivo = $('btnVivo');
@@ -326,6 +332,7 @@
 
   // ---------- ajustes y ayuda ----------
   if (/Electron/.test(navigator.userAgent)) document.body.classList.add('programa');
+  $('estadoObs').onclick = () => { if (!E.obs.conectado) $('dlgObs').showModal(); };
   $('navAjustes').onclick = () => {
     $('ajUrl').value = E.ajustes.obsUrl || 'ws://127.0.0.1:4455'; $('ajClave').value = '';
     $('ajAuto').setAttribute('aria-pressed', E.ajustes.obsAuto === false ? 'false' : 'true');

@@ -22,6 +22,7 @@ let ventana = null, puerto = 3300, servidor = null;
 // =============================================================
 const ARCH_AJUSTES = path.join(CARPETA, 'datos', 'ajustes.json');
 let obsProceso = null;           // OBS abierto por MMMlive
+let estadoArranque = '';         // para explicar en el Control por qué no conecta
 function leerAjustes() { try { return JSON.parse(fs.readFileSync(ARCH_AJUSTES, 'utf8')); } catch { return {}; } }
 function guardarAjustes(cambios) {
   fs.mkdirSync(path.dirname(ARCH_AJUSTES), { recursive: true });
@@ -41,18 +42,36 @@ function obsYaAbierto() {
 }
 // deja activado el servidor WebSocket de OBS con la contraseña de MMMlive (OBS cerrado)
 function configurarWebSocket(clave) {
-  const arch = path.join(app.getPath('appData'), 'obs-studio', 'plugin_config', 'obs-websocket', 'config.json');
+  const base = path.join(app.getPath('appData'), 'obs-studio');
+  const arch = path.join(base, 'plugin_config', 'obs-websocket', 'config.json');
   let c = {}; try { c = JSON.parse(fs.readFileSync(arch, 'utf8')); } catch {}
   Object.assign(c, { server_enabled: true, server_port: 4455, auth_required: true, server_password: clave, alerts_enabled: false, first_load: false });
   try { fs.mkdirSync(path.dirname(arch), { recursive: true }); fs.writeFileSync(arch, JSON.stringify(c, null, 2)); } catch {}
+  // OBS vuelve a copiar los ajustes viejos de global.ini / user.ini al abrir (migración):
+  // si ahí dice «apagado», se apaga otra vez. Se dejan iguales en los dos lugares.
+  for (const ini of ['global.ini', 'user.ini']) {
+    const f = path.join(base, ini);
+    let t; try { t = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    const valores = { ServerEnabled: 'true', ServerPort: '4455', AuthRequired: 'true', ServerPassword: clave, AlertsEnabled: 'false', FirstLoad: 'false' };
+    const bom = t.charCodeAt(0) === 0xfeff ? '\ufeff' : '';
+    const lineas = t.replace(/^\ufeff/, '').split(/\r?\n/);
+    const ini0 = lineas.findIndex(l => l.trim() === '[OBSWebSocket]');
+    if (ini0 < 0) continue;                         // sin sección vieja: no hay nada que migrar
+    let fin = lineas.findIndex((l, i) => i > ini0 && /^\[.*\]$/.test(l.trim())); if (fin < 0) fin = lineas.length;
+    const seccion = lineas.slice(ini0 + 1, fin).filter(l => !Object.keys(valores).some(k => l.startsWith(k + '=')));
+    const nueva = ['[OBSWebSocket]', ...Object.entries(valores).map(([k, v]) => `${k}=${v}`), ...seccion.filter(l => l.trim())];
+    lineas.splice(ini0, fin - ini0, ...nueva, '');
+    try { fs.writeFileSync(f, bom + lineas.join('\r\n')); } catch {}
+  }
 }
 async function abrirOBS() {
   if (process.platform !== 'win32') return;
   const a = leerAjustes();
   if (a.obsAuto === false) return;                 // el usuario prefiere abrir OBS a mano
-  if (await obsYaAbierto()) return;                // ya estaba abierto: se usa tal cual
+  if (await obsYaAbierto()) { estadoArranque = 'ya-abierto'; return; }   // ya estaba abierto: se usa tal cual
   const exe = buscarOBS();
   if (!exe) {
+    estadoArranque = 'sin-obs';
     dialog.showMessageBox({ type: 'warning', title: NOMBRE, message: 'No se encontró OBS en esta PC',
       detail: 'MMMlive usa OBS por dentro. Instálalo desde obsproject.com y vuelve a abrir MMMlive.' });
     return;
@@ -60,6 +79,7 @@ async function abrirOBS() {
   const clave = a.obsClaveAuto || crypto.randomBytes(12).toString('base64url');
   guardarAjustes({ obsAuto: true, obsClaveAuto: clave, obsClave: clave, obsUrl: 'ws://127.0.0.1:4455' });
   configurarWebSocket(clave);
+  estadoArranque = 'abierto-por-mmmlive';
   obsProceso = spawn(exe, ['--minimize-to-tray', '--disable-shutdown-check', '--disable-updater',
     '--websocket_port', '4455', '--websocket_password', clave], { cwd: path.dirname(exe), detached: false, stdio: 'ignore' });
   obsProceso.on('exit', () => { obsProceso = null; });
@@ -77,6 +97,7 @@ function encenderServidor() {
     process.env.MMMLIVE_CARPETA = CARPETA;
     const s = require('./server.js');
     servidor = s;
+    s.arranqueOBS = () => estadoArranque;
     puerto = s.PUERTO;
     s.alListo = ok; s.alError = mal;
   });

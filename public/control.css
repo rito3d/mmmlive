@@ -40,6 +40,7 @@ header.barra { flex: none; display: flex; align-items: center; gap: 14px; flex-w
 .titulo span { display: block; font-size: 13px; font-weight: 500; color: var(--acento); }
 .titulo h1 { font-size: 34px; font-weight: 600; letter-spacing: -.025em; line-height: 1.1; }
 .estado-obs { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 500; background: rgba(255,255,255,.7); border: 1px solid rgba(255,255,255,.9); }
+.estado-obs:not(.ok) { cursor: pointer; }
 .estado-obs i { width: 9px; height: 9px; border-radius: 50%; background: #c2410c; }
 .estado-obs.ok i { background: #1f8a57; box-shadow: 0 0 0 4px rgba(31,138,87,.15); }
 .relleno { flex: 1; }
