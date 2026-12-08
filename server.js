@@ -53,10 +53,17 @@ function enviar(tipo, datos) {
 setInterval(() => { for (const r of clientes) { try { r.write(': latido\n\n'); } catch {} } }, 25000);
 
 // ---------- OBS ----------
+let ultimoNivel = 0;
 const urlGraficos = () => `http://127.0.0.1:${PUERTO}/grafico.html`;
 const obs = crearOBS({
   urlGraficos, leerAjustes: () => ajustes, guardarAjustes,
   alCambio: e => enviar('obs', e),
+  // niveles de audio: como mucho 10 veces por segundo para no cargar la tableta
+  alNiveles: n => {
+    const ahora = Date.now();
+    if (ahora - ultimoNivel < 100) return;
+    ultimoNivel = ahora; enviar('niveles', n);
+  },
   // un video con «volver a la cámara anterior» terminó estando al aire
   alTerminarMedio: fuente => {
     const m = ajustes.medios.find(x => x.fuente === fuente);
@@ -94,6 +101,10 @@ async function accion(a) {
     case 'agregarCamara': return obs.agregarCamara(a.clase, limpio(a.nombre, 40));
     case 'elegirAparato': await obs.elegirAparato(limpio(a.fuente, 200), a.propiedad, limpio(a.valor, 500)); return {};
     case 'quitarCamara': await obs.quitarCamara(limpio(a.escena, 200)); return {};
+    case 'audioVolumen': await obs.volumenAudio(limpio(a.nombre, 200), +a.db); return {};
+    case 'audioMudo': await obs.mudoAudio(limpio(a.nombre, 200), !!a.mudo); return {};
+    case 'agregarAudio': return obs.agregarAudio(limpio(a.nombre, 40));
+    case 'quitarAudio': await obs.quitarAudio(limpio(a.nombre, 200)); return {};
     case 'obsAuto': guardarAjustes({ obsAuto: !!a.valor }); return {};
     case 'conexion':
       guardarAjustes({ obsUrl: limpio(a.url, 200) || 'ws://127.0.0.1:4455', obsClave: a.clave == null ? ajustes.obsClave : limpio(a.clave, 200) });

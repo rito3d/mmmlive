@@ -55,20 +55,25 @@
 
     // cámaras
     const lista = $('listaCamaras');
-    if (!o.conectado) lista.innerHTML = `<div class="vacio">${esc(o.error || 'Esperando a OBS…')}</div>`;
-    else if (!camaras().length) lista.innerHTML = '<div class="vacio">Todavía no hay cámaras. Agrega una abajo.</div>';
-    else lista.innerHTML = camaras().map((c, i) => {
-      const cls = c.nombre === o.programa ? 'aire' : c.nombre === o.previa ? 'prox' : '';
-      const est = cls === 'aire' ? 'Al aire' : cls === 'prox' ? 'Próxima' : '';
-      return `<div style="display:flex;gap:6px;align-items:center">
-        <button class="b camara ${cls}" data-escena="${esc(c.nombre)}" style="margin-bottom:8px">
-          <span class="ic" style="background:${BADGES[i % 4]}">${i + 1}</span>
-          <span class="txt"><b>${esc(c.nombre)}</b><small>${esc(infoCamara(c))}</small></span>
-          <span class="est">${est}</span>
+    const cams = camaras();
+    const clavesCam = (o.conectado ? 'c' : 'd') + (o.error || '') + cams.map(c => c.nombre + '|' + infoCamara(c) + '|' + (c.tipo || '')).join('\n');
+    if (lista.dataset.claves !== clavesCam) {
+      lista.dataset.claves = clavesCam;
+      if (!o.conectado) lista.innerHTML = `<div class="vacio">${esc(o.error || 'Esperando a OBS…')}</div>`;
+      else if (!cams.length) lista.innerHTML = '<div class="vacio">Todavía no hay cámaras. Agrega una abajo.</div>';
+      else lista.innerHTML = cams.map((c, i) => `<div class="fila-cam">
+        <button class="b camara" data-escena="${esc(c.nombre)}">
+          <span class="miniatura"><img alt="" hidden><span class="ic" style="background:${BADGES[i % 4]}">${i + 1}</span></span>
+          <span class="txt"><b>${esc(c.nombre)}</b><small>${esc(infoCamara(c))}</small><span class="est"></span></span>
         </button>
-        ${c.tipo ? `<button class="enlace" data-quitar="${esc(c.nombre)}" aria-label="Quitar ${esc(c.nombre)}" title="Quitar" style="margin-bottom:8px;font-size:16px;color:var(--tenue)">×</button>` : ''}
-      </div>`;
-    }).join('');
+        ${c.tipo ? `<button class="enlace quitar" data-quitar="${esc(c.nombre)}" aria-label="Quitar ${esc(c.nombre)}" title="Quitar">×</button>` : ''}
+      </div>`).join('');
+    }
+    lista.querySelectorAll('.camara').forEach(b => {
+      const cls = b.dataset.escena === o.programa ? 'aire' : b.dataset.escena === o.previa ? 'prox' : '';
+      b.classList.toggle('aire', cls === 'aire'); b.classList.toggle('prox', cls === 'prox');
+      b.querySelector('.est').textContent = cls === 'aire' ? 'Al aire' : cls === 'prox' ? 'Próxima' : '';
+    });
     $('statCamaras').textContent = camaras().length;
 
     // celulares SRT
@@ -81,15 +86,7 @@
     $('nomPrevia').textContent = o.previa || '';
     $('nomAire').textContent = o.programa || '';
 
-    // multivista
-    const mv = $('multivista');
-    const vistas = camaras();
-    const claves = vistas.map(c => c.nombre).join('\n');
-    if (mv.dataset.claves !== claves) {
-      mv.dataset.claves = claves;
-      mv.innerHTML = vistas.map((c, i) => `<button class="mini" data-escena="${esc(c.nombre)}"><img alt="" hidden>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}<span>${esc(c.nombre)}</span></button>`).join('');
-    }
-    mv.querySelectorAll('.mini').forEach(b => { b.classList.toggle('aire', b.dataset.escena === o.programa); b.classList.toggle('prox', b.dataset.escena === o.previa); });
+    pintarAudio();
 
     // transmisión
     $('statVivo').textContent = o.vivo ? 'En vivo' : 'Apagada';
@@ -157,25 +154,107 @@
   // ---------- imágenes en vivo de OBS ----------
   function cargarCaptura(img, escena, ancho) {
     return new Promise(ok => {
-      if (!escena || !E.obs.conectado) return ok();
+      if (!escena || !E.obs.conectado) return ok(false);
       const n = new Image();
-      n.onload = () => { img.src = n.src; img.hidden = false; const s = img.parentElement.querySelector('.sin'); if (s) s.hidden = true; ok(); };
-      n.onerror = () => ok();
+      n.onload = () => { img.src = n.src; img.hidden = false; ok(true); };
+      n.onerror = () => ok(false);
       n.src = `/api/captura?e=${encodeURIComponent(escena)}&w=${ancho}&t=${Date.now()}`;
     });
   }
+  // Un monitor (Próxima o Al aire). Los videos subidos se muestran desde el archivo:
+  // OBS no los reproduce hasta que salen al aire, así que su captura saldría negra.
+  async function pintarMonitor(id, escena, ancho, textoVacio) {
+    const p = $(id), img = p.querySelector('img'), sin = p.querySelector('.sin');
+    const medio = (E.medios || []).find(m => m.escena === escena && m.tipo === 'video');
+    let video = p.querySelector('video');
+    if (medio && escena !== E.obs.programa) {
+      const src = '/medios/' + encodeURIComponent(medio.archivo);
+      if (!video) { video = document.createElement('video'); video.muted = true; video.loop = true; video.autoplay = true; video.playsInline = true; p.insertBefore(video, sin); }
+      if (video.dataset.src !== src) { video.dataset.src = src; video.src = src; video.play().catch(() => {}); }
+      img.hidden = true; sin.hidden = true; return;
+    }
+    if (video) video.remove();
+    if (!escena) { img.hidden = true; sin.textContent = textoVacio; sin.hidden = false; return; }
+    const bien = await cargarCaptura(img, escena, ancho);
+    if (escena !== (id === 'monPrevia' ? E.obs.previa : E.obs.programa)) return;   // cambió mientras cargaba
+    if (bien) sin.hidden = true;
+    else { img.hidden = true; sin.textContent = E.obs.conectado ? `OBS no da imagen de «${escena}»` : 'OBS no está conectado'; sin.hidden = false; }
+  }
   async function bucleMonitores() {
     if (!document.hidden) await Promise.all([
-      cargarCaptura($('monPrevia').querySelector('img'), E.obs.previa, 480),
-      cargarCaptura($('monAire').querySelector('img'), E.obs.programa, 640)
+      pintarMonitor('monPrevia', E.obs.previa, 480, 'Toca una cámara para prepararla'),
+      pintarMonitor('monAire', E.obs.programa, 640, 'Sin imagen')
     ]);
     // ~12 imágenes por segundo: se ve casi como video (si OBS está desconectado, espera más)
     setTimeout(bucleMonitores, E.obs.conectado ? 40 : 1000);
   }
-  async function bucleMultivista() {
-    if (!document.hidden) for (const b of document.querySelectorAll('#multivista .mini')) await cargarCaptura(b.querySelector('img'), b.dataset.escena, 240);
-    setTimeout(bucleMultivista, 1000);
+  // miniaturas de la lista de cámaras: una foto por segundo
+  async function bucleMiniaturas() {
+    if (!document.hidden) for (const b of document.querySelectorAll('#listaCamaras .camara')) {
+      const img = b.querySelector('img');
+      if (await cargarCaptura(img, b.dataset.escena, 160)) b.querySelector('.miniatura').classList.add('con');
+    }
+    setTimeout(bucleMiniaturas, 1000);
   }
+
+  // ---------- audio ----------
+  const NOMBRES_AUDIO = { wasapi_input_capture: 'Micrófono o consola', wasapi_output_capture: 'Sonido de la PC', ffmpeg_source: 'Video o celular', dshow_input: 'Capturadora', ndi_source: 'NDI', coreaudio_input_capture: 'Micrófono', pulse_input_capture: 'Micrófono' };
+  // el deslizador va de 0 a 100; 0 = silencio, 80 = 0 dB (volumen normal), 100 = +6 dB
+  const dbAPos = db => db <= -60 ? 0 : db <= 0 ? Math.round((db + 60) / 60 * 80) : Math.round(80 + Math.min(6, db) / 6 * 20);
+  const posADb = p => p <= 0 ? -100 : p <= 80 ? Math.round((p / 80 * 60 - 60) * 10) / 10 : Math.round((p - 80) / 20 * 6 * 10) / 10;
+  const textoDb = db => db <= -60 ? 'Silencio' : (db > 0 ? '+' : '') + db.toFixed(1).replace('.', ',') + ' dB';
+  const ICONO_MUDO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  const ICONO_SONIDO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+  let moviendo = null;   // deslizador que el usuario está moviendo (no se repinta)
+  function pintarAudio() {
+    const cont = $('mezclador'), o = E.obs, au = o.audios || [];
+    $('btnNuevoAudio').disabled = !o.conectado;
+    const claves = (o.conectado ? 'c' : 'd') + au.map(a => a.nombre + a.propio).join('|');
+    if (cont.dataset.claves !== claves) {
+      cont.dataset.claves = claves;
+      cont.innerHTML = !o.conectado ? '<div class="vacio">Esperando a OBS…</div>'
+        : !au.length ? '<div class="vacio">No hay ninguna entrada de audio. Agrega el micrófono o la consola con «+ Micrófono o consola».</div>'
+        : au.map(a => `<div class="canal" data-audio="${esc(a.nombre)}">
+            <div class="canal-cab"><b>${esc(a.nombre)}</b><small>${esc(NOMBRES_AUDIO[a.tipo] || 'Audio')}</small>
+              ${a.propio ? `<button class="enlace quitar" data-quitaraudio="${esc(a.nombre)}" aria-label="Quitar ${esc(a.nombre)}" title="Quitar">×</button>` : ''}</div>
+            <div class="canal-fila">
+              <button class="b mudo" data-mudo="${esc(a.nombre)}"></button>
+              <div class="pista"><div class="nivel"><i></i></div><input type="range" min="0" max="100" step="1" aria-label="Volumen de ${esc(a.nombre)}"></div>
+              <output></output>
+            </div>
+          </div>`).join('');
+      cont.querySelectorAll('.canal input').forEach(r => {
+        const nombre = r.closest('.canal').dataset.audio;
+        let espera = null;
+        r.oninput = () => {
+          moviendo = r; const db = posADb(+r.value);
+          r.closest('.canal').querySelector('output').textContent = textoDb(db);
+          clearTimeout(espera); espera = setTimeout(() => accion({ tipo: 'audioVolumen', nombre, db }).catch(() => {}), 60);
+        };
+        r.onchange = () => { moviendo = null; };
+        r.ondblclick = () => { r.value = 80; r.oninput(); moviendo = null; };   // doble clic: volumen normal
+      });
+    }
+    cont.querySelectorAll('.canal').forEach(d => {
+      const a = au.find(x => x.nombre === d.dataset.audio); if (!a) return;
+      d.classList.toggle('apagado', a.mudo);
+      const m = d.querySelector('.mudo');
+      m.innerHTML = a.mudo ? ICONO_MUDO : ICONO_SONIDO;
+      m.setAttribute('aria-label', a.mudo ? `Activar ${a.nombre}` : `Silenciar ${a.nombre}`);
+      m.title = a.mudo ? 'Silenciado: toca para activar' : 'Toca para silenciar';
+      const r = d.querySelector('input');
+      if (r !== moviendo) { r.value = dbAPos(a.db); d.querySelector('output').textContent = textoDb(a.db); }
+    });
+  }
+  function pintarNiveles(n) {
+    document.querySelectorAll('#mezclador .canal').forEach(d => {
+      const v = n[d.dataset.audio] || 0;
+      const db = v > 0 ? 20 * Math.log10(v) : -60;
+      d.querySelector('.nivel i').style.transform = `scaleX(${(1 - Math.max(0, Math.min(1, (db + 60) / 60))).toFixed(3)})`;
+    });
+  }
+  $('btnNuevoAudio').onclick = () => abrirNuevaCamara('audio');
+
 
   // ---------- eventos del servidor ----------
   function conectar() {
@@ -184,6 +263,7 @@
     es.addEventListener('obs', e => { E.obs = JSON.parse(e.data); pintar(); });
     es.addEventListener('graficos', e => { E.graficos = JSON.parse(e.data); pintarGraficos(); });
     es.addEventListener('medios', e => { E.medios = JSON.parse(e.data); pintar(); });
+    es.addEventListener('niveles', e => pintarNiveles(JSON.parse(e.data)));
     es.onerror = () => { es.close(); setTimeout(conectar, 2000); };
   }
 
@@ -196,6 +276,11 @@
     if (t.dataset.dur) { E.ajustes.duracion = +t.dataset.dur; pintar(); return accion({ tipo: 'duracion', duracion: +t.dataset.dur }).catch(() => {}); }
     if (t.dataset.quitar) {
       if (confirm(`¿Quitar la cámara «${t.dataset.quitar}»? Se borra su escena de OBS.`)) accion({ tipo: 'quitarCamara', escena: t.dataset.quitar }).catch(() => {});
+      return;
+    }
+    if (t.dataset.mudo) { const a = (E.obs.audios || []).find(x => x.nombre === t.dataset.mudo); return accion({ tipo: 'audioMudo', nombre: t.dataset.mudo, mudo: !(a && a.mudo) }).catch(() => {}); }
+    if (t.dataset.quitaraudio) {
+      if (confirm(`¿Quitar «${t.dataset.quitaraudio}»?`)) accion({ tipo: 'quitarAudio', nombre: t.dataset.quitaraudio }).catch(() => {});
       return;
     }
     if (t.dataset.clase) return abrirNuevaCamara(t.dataset.clase);
@@ -216,17 +301,18 @@
   let claseNueva = 'celular';
   function abrirNuevaCamara(clase) {
     claseNueva = clase;
-    $('dlgCamTitulo').textContent = { celular: 'Nuevo celular (SRT)', hdmi: 'Nueva cámara HDMI', ndi: 'Nueva cámara NDI' }[clase];
-    $('camNombre').value = '';
+    $('dlgCamTitulo').textContent = { celular: 'Nuevo celular (SRT)', hdmi: 'Nueva cámara HDMI', ndi: 'Nueva cámara NDI', audio: 'Nuevo micrófono o consola' }[clase];
+    $('camNombre').value = clase === 'audio' ? 'Consola' : '';
     $('dlgCamara').showModal(); $('camNombre').focus();
   }
   $('camNombre').onkeydown = e => { if (e.key === 'Enter') $('camCrear').click(); };
   $('camCrear').onclick = async () => {
     const b = $('camCrear'); b.disabled = true;
     try {
-      const r = await accion({ tipo: 'agregarCamara', clase: claseNueva, nombre: $('camNombre').value });
+      const audio = claseNueva === 'audio';
+      const r = await accion(audio ? { tipo: 'agregarAudio', nombre: $('camNombre').value } : { tipo: 'agregarCamara', clase: claseNueva, nombre: $('camNombre').value });
       $('dlgCamara').close();
-      mostrarListo(r);
+      mostrarListo(Object.assign(r, { audio }));
     } catch {} finally { b.disabled = false; }
   };
   function mostrarListo(r) {
@@ -238,11 +324,13 @@
         <p class="nota">Modo «Caller», latencia 300 ms. Si hay varias direcciones, usa la del mismo WiFi que el celular.</p>`;
     } else if (r.lista) {
       h = r.opciones.length
-        ? `<label for="aparato">¿Qué ${r.lista === 'ndi_source_name' ? 'cámara NDI' : 'capturadora'} es?</label>
+        ? `<label for="aparato">¿Qué ${r.audio ? 'micrófono o consola' : r.lista === 'ndi_source_name' ? 'cámara NDI' : 'capturadora'} es?</label>
            <select id="aparato">${r.opciones.map(o => `<option value="${esc(o.valor)}">${esc(o.nombre)}</option>`).join('')}</select>`
+        : r.audio ? '<p>Windows no muestra ninguna entrada de audio. Conecta la consola o el micrófono por USB y vuelve a intentarlo.</p>'
         : `<p>No se encontraron ${r.lista === 'ndi_source_name' ? 'cámaras NDI (¿está instalado DistroAV en OBS?)' : 'capturadoras conectadas'}. Puedes elegirla después en OBS.</p>`;
     }
-    $('listoTitulo').textContent = `«${r.nombre}» agregada`;
+    $('listoTitulo').textContent = r.audio ? `«${r.nombre}» lista` : `«${r.nombre}» agregada`;
+    if (r.audio && r.opciones && r.opciones.length) h += '<p class="nota">Suena en todas las cámaras. Sube o baja su volumen en «Audio».</p>';
     $('listoCuerpo').innerHTML = h;
     const sel = $('aparato');
     if (sel) {
@@ -366,5 +454,5 @@
 
   conectar();
   bucleMonitores();
-  bucleMultivista();
+  bucleMiniaturas();
 }

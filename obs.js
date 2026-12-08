@@ -5,7 +5,7 @@
 //  - Cada cámara es una escena de OBS. Las escenas que crea MMMlive llevan encima
 //    la fuente de gráficos (banners, logo mosca), que es una página de este programa.
 // =============================================================
-const { OBSWebSocket } = require('obs-websocket-js/json');
+const { OBSWebSocket, EventSubscription } = require('obs-websocket-js/json');
 
 const GRAFICOS = 'MMMlive · Gráficos';            // fuente de navegador con banners y logo
 const AYUDANTE = 'MMMlive · No borrar';            // escena donde vive la fuente de gráficos
@@ -23,13 +23,13 @@ const TIPOS_CAMARA = {
   ndi: { kind: 'ndi_source', lista: 'ndi_source_name' }
 };
 
-function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTerminarMedio }) {
+function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTerminarMedio, alNiveles }) {
   const obs = new OBSWebSocket();
   const estado = {
     conectado: false, error: '', escenas: [], programa: '', previa: '',
-    transiciones: [], vivo: false, grabando: false, tiempo: '', lienzo: { ancho: 1920, alto: 1080 }
+    transiciones: [], audios: [], vivo: false, grabando: false, tiempo: '', lienzo: { ancho: 1920, alto: 1080 }
   };
-  let reintento = null, refrescando = null, anteriorPrograma = '';
+  let reintento = null, refrescando = null, leyendoAudio = null, anteriorPrograma = '';
   const avisar = () => { try { alCambio(estado); } catch {} };
 
   // ---------- conexión (se reintenta sola cada 3 s si OBS está cerrado) ----------
@@ -37,11 +37,13 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     clearTimeout(reintento);
     const { obsUrl, obsClave } = leerAjustes();
     try {
-      await obs.connect(obsUrl || 'ws://127.0.0.1:4455', obsClave || undefined);
+      await obs.connect(obsUrl || 'ws://127.0.0.1:4455', obsClave || undefined,
+        { eventSubscriptions: EventSubscription.All | EventSubscription.InputVolumeMeters });
       estado.conectado = true; estado.error = '';
       await preparar();
       await asegurarGraficos().catch(() => {});
       await refrescar();
+      await leerAudio().catch(() => {});
     } catch (e) {
       estado.conectado = false;
       estado.error = mensajeError(e);
@@ -68,6 +70,29 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   ['CurrentProgramSceneChanged', 'CurrentPreviewSceneChanged', 'SceneListChanged', 'SceneCreated', 'SceneRemoved',
     'SceneNameChanged', 'StreamStateChanged', 'RecordStateChanged', 'StudioModeStateChanged', 'CurrentSceneTransitionChanged']
     .forEach(ev => obs.on(ev, cambio));
+  // ---------- audio ----------
+  const cambioAudio = () => { clearTimeout(leyendoAudio); leyendoAudio = setTimeout(() => leerAudio().catch(() => {}), 150); };
+  ['InputCreated', 'InputRemoved', 'InputNameChanged'].forEach(ev => obs.on(ev, cambioAudio));
+  obs.on('InputVolumeChanged', ({ inputName, inputVolumeDb }) => {
+    const a = estado.audios.find(x => x.nombre === inputName); if (!a) return;
+    a.db = Math.round(Math.max(-100, inputVolumeDb) * 10) / 10; avisar();
+  });
+  obs.on('InputMuteStateChanged', ({ inputName, inputMuted }) => {
+    const a = estado.audios.find(x => x.nombre === inputName); if (!a) return;
+    a.mudo = !!inputMuted; avisar();
+  });
+  // niveles (la barrita que se mueve con el sonido): OBS los manda unas 20 veces por segundo
+  obs.on('InputVolumeMeters', ({ inputs }) => {
+    if (!alNiveles) return;
+    const n = {};
+    for (const i of inputs || []) {
+      let pico = 0;
+      for (const canal of i.inputLevelsMul || []) pico = Math.max(pico, canal[1] || 0);
+      n[i.inputName] = Math.round(pico * 1000) / 1000;
+    }
+    try { alNiveles(n); } catch {}
+  });
+
   // para «volver a la cámara anterior» cuando termina un video
   obs.on('CurrentProgramSceneChanged', ({ sceneName }) => { if (sceneName !== estado.programa && estado.programa) anteriorPrograma = estado.programa; });
   obs.on('MediaInputPlaybackEnded', ({ inputName }) => { try { alTerminarMedio && alTerminarMedio(inputName); } catch {} });
@@ -90,6 +115,9 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     }
   }
 
+  // fuentes que van en TODAS las escenas: los gráficos y los micrófonos/consolas que agregó MMMlive
+  const fuentesGlobales = () => [...(leerAjustes().audios || []), GRAFICOS];
+
   // Los gráficos (banners, logo) van encima de TODAS las escenas, también las que ya existían en OBS
   async function asegurarGraficos() {
     if (!estado.conectado) return;
@@ -98,7 +126,9 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
       if (s.sceneName === AYUDANTE) continue;
       try {
         const { sceneItems } = await obs.call('GetSceneItemList', { sceneName: s.sceneName });
-        if (!sceneItems.some(i => i.sourceName === GRAFICOS)) await obs.call('CreateSceneItem', { sceneName: s.sceneName, sourceName: GRAFICOS });
+        for (const fuente of fuentesGlobales()) {
+          if (!sceneItems.some(i => i.sourceName === fuente)) await obs.call('CreateSceneItem', { sceneName: s.sceneName, sourceName: fuente }).catch(() => {});
+        }
       } catch {}
     }
   }
@@ -201,7 +231,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
 
   async function elegirAparato(fuente, propiedad, valor) {
     exige();
-    if (!['video_device_id', 'ndi_source_name'].includes(propiedad)) throw new Error('Propiedad no permitida.');
+    if (!['video_device_id', 'ndi_source_name', 'device_id'].includes(propiedad)) throw new Error('Propiedad no permitida.');
     await obs.call('SetInputSettings', { inputName: fuente, inputSettings: { [propiedad]: valor } });
   }
 
@@ -266,6 +296,61 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     return Buffer.from(String(r.imageData).replace(/^data:image\/\w+;base64,/, ''), 'base64');
   }
 
+  // ---------- audio: lee todas las fuentes de OBS que tienen sonido ----------
+  async function leerAudio() {
+    if (!estado.conectado) return;
+    const { inputs } = await obs.call('GetInputList');
+    const propios = new Set(leerAjustes().audios || []);
+    const lista = [];
+    await Promise.all(inputs.filter(i => i.inputName !== GRAFICOS).map(async i => {
+      try {
+        const [v, m] = await Promise.all([
+          obs.call('GetInputVolume', { inputName: i.inputName }),
+          obs.call('GetInputMute', { inputName: i.inputName })
+        ]);
+        lista.push({ nombre: i.inputName, tipo: i.unversionedInputKind || i.inputKind || '', db: Math.round(Math.max(-100, v.inputVolumeDb) * 10) / 10, mudo: !!m.inputMuted, propio: propios.has(i.inputName) });
+      } catch { /* no tiene sonido (fotos, gráficos…) */ }
+    }));
+    const orden = n => inputs.findIndex(i => i.inputName === n);
+    estado.audios = lista.sort((a, b) => orden(a.nombre) - orden(b.nombre));
+    avisar();
+  }
+  async function volumenAudio(nombre, db) {
+    exige();
+    await obs.call('SetInputVolume', { inputName: nombre, inputVolumeDb: Math.max(-100, Math.min(20, +db || 0)) });
+  }
+  async function mudoAudio(nombre, mudo) { exige(); await obs.call('SetInputMute', { inputName: nombre, inputMuted: !!mudo }); }
+
+  // Micrófono o consola (entrada de audio de Windows) que suena en todas las cámaras
+  async function agregarAudio(nombreQuerido) {
+    exige();
+    const { inputs } = await obs.call('GetInputList');
+    const usados = new Set(inputs.map(i => i.inputName));
+    const base = (String(nombreQuerido || '').trim() || 'Micrófono').slice(0, 40);
+    let nombre = base, n = 2;
+    while (usados.has(nombre)) nombre = `${base} ${n++}`;
+    const { scenes } = await obs.call('GetSceneList');
+    if (!scenes.some(s => s.sceneName === AYUDANTE)) await obs.call('CreateScene', { sceneName: AYUDANTE });
+    await obs.call('CreateInput', { sceneName: AYUDANTE, inputName: nombre, inputKind: 'wasapi_input_capture', inputSettings: {} });
+    guardarAjustes({ audios: [...(leerAjustes().audios || []), nombre] });
+    await asegurarGraficos().catch(() => {});
+    let opciones = [];
+    try {
+      const r = await obs.call('GetInputPropertiesListPropertyItems', { inputName: nombre, propertyName: 'device_id' });
+      opciones = r.propertyItems.filter(x => x.itemEnabled !== false).map(x => ({ nombre: x.itemName, valor: x.itemValue }));
+    } catch {}
+    await leerAudio().catch(() => {});
+    return { nombre, fuente: nombre, opciones, lista: 'device_id' };
+  }
+  async function quitarAudio(nombre) {
+    exige();
+    const propios = leerAjustes().audios || [];
+    if (!propios.includes(nombre)) throw new Error('Esa fuente de audio no la creó MMMlive. Quítala desde OBS.');
+    await obs.call('RemoveInput', { inputName: nombre }).catch(() => {});
+    guardarAjustes({ audios: propios.filter(n => n !== nombre) });
+    await leerAudio().catch(() => {});
+  }
+
   async function reconectar() {
     estado.conectado = false;
     try { await obs.disconnect(); } catch {}
@@ -273,7 +358,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   }
 
   conectar();
-  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, GRAFICOS };
+  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, agregarAudio, quitarAudio, GRAFICOS };
 }
 
 module.exports = { crearOBS, GRAFICOS, AYUDANTE, TIPOS_TRANSICION };
