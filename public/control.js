@@ -100,6 +100,8 @@
         <div class="fila"><button class="mostrar" data-banner="${esc(b.id)}">${g.bannerVisible === b.id ? 'Quitar de la pantalla' : 'Mostrar'}</button>
         <button class="b editar" data-editar="${esc(b.id)}" aria-label="Editar banner">✎</button></div>
       </div>`).join('') || '<div class="vacio">Sin banners. Crea uno con «+ Nuevo banner».</div>';
+    document.querySelectorAll('[data-estilo]').forEach(b => b.classList.toggle('sel', b.dataset.estilo === (g.estiloBanner || 'dorado')));
+    $('bannerAuto').value = String(g.bannerAuto || 0);
     const l = g.logo || {};
     $('logoOn').setAttribute('aria-pressed', l.visible ? 'true' : 'false');
     document.querySelectorAll('[data-esq]').forEach(b => b.classList.toggle('sel', b.dataset.esq === l.esquina));
@@ -165,6 +167,7 @@
       return;
     }
     if (t.dataset.clase) return abrirNuevaCamara(t.dataset.clase);
+    if (t.dataset.estilo) return accion({ tipo: 'bannerEstilo', estilo: t.dataset.estilo }).catch(() => {});
     if (t.dataset.banner) return accion({ tipo: 'bannerMostrar', id: t.dataset.banner }).catch(() => {});
     if (t.dataset.editar) return abrirBanner(t.dataset.editar);
     if (t.dataset.esq) return accion({ tipo: 'logo', esquina: t.dataset.esq }).catch(() => {});
@@ -229,6 +232,8 @@
   $('btnNuevoBanner').onclick = () => abrirBanner(null);
   $('banGuardar').onclick = () => accion({ tipo: 'bannerGuardar', id: bannerEditando, nombre: $('banNombre').value, cargo: $('banCargo').value }).then(() => $('dlgBanner').close(), () => {});
   $('banBorrar').onclick = () => { if (confirm('¿Borrar este banner?')) accion({ tipo: 'bannerBorrar', id: bannerEditando }).then(() => $('dlgBanner').close(), () => {}); };
+
+  $('bannerAuto').onchange = () => accion({ tipo: 'bannerEstilo', auto: +$('bannerAuto').value }).catch(() => {});
 
   // ---------- logo ----------
   $('logoOn').onclick = () => {

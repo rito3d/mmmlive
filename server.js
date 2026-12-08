@@ -35,6 +35,8 @@ let graficos = leerJSON(ARCH_GRAFICOS, {
     { id: 'b2', nombre: 'Culto Dominical', cargo: 'Bienvenidos' }
   ],
   bannerVisible: null,          // id del banner en pantalla
+  estiloBanner: 'dorado',       // dorado | cristal | cinta
+  bannerAuto: 0,                // segundos que se queda el banner (0 = hasta quitarlo)
   logo: { visible: false, archivo: '', esquina: 'arriba-derecha', opacidad: 85, tamano: 9 }
 });
 const guardarGraficos = () => escribirJSON(ARCH_GRAFICOS, graficos);
@@ -64,6 +66,7 @@ function red() {
 }
 
 // ---------- acciones del Control ----------
+let quitarBanner = null;
 const limpio = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 async function accion(a) {
   switch (a.tipo) {
@@ -81,6 +84,15 @@ async function accion(a) {
     // ---- banners ----
     case 'bannerMostrar':
       graficos.bannerVisible = graficos.bannerVisible === a.id ? null : (graficos.banners.some(b => b.id === a.id) ? a.id : null);
+      clearTimeout(quitarBanner);
+      if (graficos.bannerVisible && graficos.bannerAuto > 0) {
+        const id = graficos.bannerVisible;
+        quitarBanner = setTimeout(() => { if (graficos.bannerVisible === id) { graficos.bannerVisible = null; guardarGraficos(); enviar('graficos', graficos); } }, graficos.bannerAuto * 1000);
+      }
+      break;
+    case 'bannerEstilo':
+      if (['dorado', 'cristal', 'cinta'].includes(a.estilo)) graficos.estiloBanner = a.estilo;
+      if ('auto' in a) graficos.bannerAuto = [0, 8, 15, 30].includes(+a.auto) ? +a.auto : 0;
       break;
     case 'bannerGuardar': {
       const datos = { nombre: limpio(a.nombre, 80), cargo: limpio(a.cargo, 80) };

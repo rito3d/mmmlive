@@ -83,6 +83,14 @@
 
         <section class="c">
           <div class="cab"><h2>Banners de nombre y cargo</h2><button class="enlace" id="btnNuevoBanner">+ Nuevo banner</button></div>
+          <div class="estilos" role="group" aria-label="Estilo de los banners">
+            <button class="b" data-estilo="dorado"><i class="m-dorado"></i>Dorado</button>
+            <button class="b" data-estilo="cristal"><i class="m-cristal"></i>Cristal</button>
+            <button class="b" data-estilo="cinta"><i class="m-cinta"></i>Cinta</button>
+            <label class="auto">Se quita solo
+              <select id="bannerAuto"><option value="0">Nunca</option><option value="8">8 s</option><option value="15">15 s</option><option value="30">30 s</option></select>
+            </label>
+          </div>
           <div class="banners" id="banners"></div>
         </section>
       </div>

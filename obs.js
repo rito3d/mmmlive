@@ -40,6 +40,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes }) {
       await obs.connect(obsUrl || 'ws://127.0.0.1:4455', obsClave || undefined);
       estado.conectado = true; estado.error = '';
       await preparar();
+      await asegurarGraficos().catch(() => {});
       await refrescar();
     } catch (e) {
       estado.conectado = false;
@@ -85,6 +86,20 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes }) {
       await obs.call('SetInputSettings', { inputName: GRAFICOS, inputSettings: ajustesGraficos }).catch(() => {});
     }
   }
+
+  // Los gráficos (banners, logo) van encima de TODAS las escenas, también las que ya existían en OBS
+  async function asegurarGraficos() {
+    if (!estado.conectado) return;
+    const { scenes } = await obs.call('GetSceneList');
+    for (const s of scenes) {
+      if (s.sceneName === AYUDANTE) continue;
+      try {
+        const { sceneItems } = await obs.call('GetSceneItemList', { sceneName: s.sceneName });
+        if (!sceneItems.some(i => i.sourceName === GRAFICOS)) await obs.call('CreateSceneItem', { sceneName: s.sceneName, sourceName: GRAFICOS });
+      } catch {}
+    }
+  }
+  obs.on('SceneCreated', ({ isGroup }) => { if (!isGroup) setTimeout(() => asegurarGraficos().catch(() => {}), 400); });
 
   // ---------- leer el estado de OBS ----------
   async function refrescar() {
@@ -163,8 +178,9 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes }) {
       sceneName: nombre, sceneItemId,
       sceneItemTransform: { positionX: 0, positionY: 0, alignment: 5, boundsType: 'OBS_BOUNDS_SCALE_INNER', boundsAlignment: 0, boundsWidth: estado.lienzo.ancho, boundsHeight: estado.lienzo.alto }
     }).catch(() => {});
-    // gráficos encima
-    await obs.call('CreateSceneItem', { sceneName: nombre, sourceName: GRAFICOS }).catch(() => {});
+    // gráficos encima (si SceneCreated ya los puso, no se repiten)
+    const { sceneItems } = await obs.call('GetSceneItemList', { sceneName: nombre });
+    if (!sceneItems.some(i => i.sourceName === GRAFICOS)) await obs.call('CreateSceneItem', { sceneName: nombre, sourceName: GRAFICOS }).catch(() => {});
     info.fuente = fuente;
     camaras[nombre] = info;
     guardarAjustes({ camaras });

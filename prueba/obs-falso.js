@@ -22,6 +22,7 @@ function manejar(tipo, d) {
     case 'SetInputSettings': { const i = st.inputs.find(x => x.inputName === d.inputName); if (!i) throw [600, 'no input']; Object.assign(i.inputSettings, d.inputSettings); return {}; }
     case 'CreateSceneItem': st.items[d.sceneName].push(d.sourceName); return { sceneItemId: st.items[d.sceneName].length };
     case 'SetSceneItemTransform': return {};
+    case 'GetSceneItemList': return { sceneItems: (st.items[d.sceneName] || []).map((n, i) => ({ sourceName: n, sceneItemId: i + 1 })) };
     case 'GetSceneTransitionList': return { transitions: st.transiciones, currentSceneTransitionName: st.transicion };
     case 'GetStreamStatus': return { outputActive: st.vivo, outputTimecode: st.vivo ? '00:01:23.456' : '00:00:00.000' };
     case 'GetRecordStatus': return { outputActive: st.grabando };

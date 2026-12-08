@@ -124,6 +124,17 @@ header.barra { flex: none; display: flex; align-items: center; gap: 14px; flex-w
 .banner.on .mostrar { background: linear-gradient(90deg,var(--vivo1),var(--vivo2)); }
 .banner .editar { width: 34px; padding: 0; }
 
+/* estilos de banner */
+.estilos { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.estilos button { height: 36px; padding: 0 12px 0 8px; border-radius: 18px; display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; }
+.estilos button.sel { background: var(--tinta); color: #fff; border-color: var(--tinta); }
+.estilos i { width: 18px; height: 14px; border-radius: 4px; flex: none; }
+.m-dorado { background: linear-gradient(90deg,#f5b041 0 3px,#16201f 3px); }
+.m-cristal { background: linear-gradient(120deg,rgba(255,255,255,.9),rgba(26,163,168,.6)); border-radius: 8px !important; border: 1px solid #fff; }
+.m-cinta { background: linear-gradient(180deg,#fff 0 55%,#1aa3a8 55%); box-shadow: inset 0 0 0 1px rgba(30,60,70,.15); }
+.auto { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tenue); }
+.auto select { height: 36px; border-radius: 18px; border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.8); padding: 0 10px; }
+
 /* transmisión */
 .stats { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 .stat { padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
