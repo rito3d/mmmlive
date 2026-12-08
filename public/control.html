@@ -152,17 +152,24 @@
 </dialog>
 
 <dialog id="dlgAjustes">
-  <h3>Conexión con OBS</h3>
-  <p class="nota" style="margin:0">En OBS: Herramientas → Ajustes del servidor WebSocket. Activa el servidor y copia aquí el puerto y la contraseña.</p>
+  <h3>Ajustes</h3>
+  <div class="fila-aj"><div><b>Abrir OBS automáticamente</b><small>MMMlive abre OBS escondido junto al reloj de Windows y lo cierra al salir. Se aplica al volver a abrir MMMlive.</small></div>
+    <button class="interruptor" id="ajAuto" aria-pressed="true" aria-label="Abrir OBS automáticamente"></button></div>
+  <p class="nota">Para ver OBS: haz doble clic en su ícono junto al reloj de Windows (puede estar en la flechita ^).</p>
+  <div class="fila-aj solo-programa"><div><b>Versión <span id="ajVersion"></span></b><small>Las versiones nuevas se instalan al cerrar el programa.</small></div>
+    <button class="b pildora" id="ajActualizar" style="height:40px">Buscar actualizaciones</button></div>
+  <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Conexión con OBS a mano</summary>
+  <p class="nota">Solo si abres OBS tú mismo: en OBS, Herramientas → Ajustes del servidor WebSocket. Copia aquí el puerto y la contraseña.</p>
   <label for="ajUrl">Dirección</label><input type="text" id="ajUrl" placeholder="ws://127.0.0.1:4455">
   <label for="ajClave">Contraseña del servidor WebSocket</label><input type="password" id="ajClave" placeholder="Déjala vacía si no cambia">
+  </details>
   <div class="botones"><button class="b pildora" data-cerrar>Cancelar</button><button class="pildora negro" id="ajGuardar">Conectar</button></div>
 </dialog>
 
 <dialog id="dlgAyuda">
   <h3>Cómo se usa MMMlive</h3>
   <ol class="pasos">
-    <li>Abre <b>OBS</b> y activa su servidor WebSocket (Herramientas → Ajustes del servidor WebSocket). Pon la contraseña en <b>Ajustes</b> de MMMlive.</li>
+    <li>MMMlive abre <b>OBS</b> solo y escondido (ícono junto al reloj de Windows). Solo hace falta tener OBS instalado.</li>
     <li>Agrega cámaras con <b>+ Celular</b>, <b>+ HDMI</b> o <b>+ NDI</b>. Cada cámara es una escena de OBS.</li>
     <li>Toca una cámara para dejarla en <b>Próxima</b> y pásala <b>al aire</b> con Cortar, Fundido, Barrido o Página.</li>
     <li>Barrido y Página usan las transiciones «Barrido luma» y «Barrer» de OBS: agrégalas una vez en OBS (Transiciones de escena → +).</li>

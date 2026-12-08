@@ -258,7 +258,19 @@
   deslizar('tamano', $('logoTam'), $('logoTamV'), '%');
 
   // ---------- ajustes y ayuda ----------
-  $('navAjustes').onclick = () => { $('ajUrl').value = E.ajustes.obsUrl || 'ws://127.0.0.1:4455'; $('ajClave').value = ''; $('dlgAjustes').showModal(); };
+  if (/Electron/.test(navigator.userAgent)) document.body.classList.add('programa');
+  $('navAjustes').onclick = () => {
+    $('ajUrl').value = E.ajustes.obsUrl || 'ws://127.0.0.1:4455'; $('ajClave').value = '';
+    $('ajAuto').setAttribute('aria-pressed', E.ajustes.obsAuto === false ? 'false' : 'true');
+    $('ajVersion').textContent = E.version || '';
+    $('dlgAjustes').showModal();
+  };
+  $('ajAuto').onclick = () => {
+    const v = $('ajAuto').getAttribute('aria-pressed') !== 'true';
+    $('ajAuto').setAttribute('aria-pressed', String(v)); E.ajustes.obsAuto = v;
+    accion({ tipo: 'obsAuto', valor: v }).then(() => aviso(v ? 'OBS se abrirá solo la próxima vez' : 'Tendrás que abrir OBS tú mismo'), () => {});
+  };
+  $('ajActualizar').onclick = () => window.open('/__actualizar');
   $('ajGuardar').onclick = () => {
     const d = { tipo: 'conexion', url: $('ajUrl').value };
     if ($('ajClave').value) d.clave = $('ajClave').value;

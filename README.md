@@ -10,10 +10,9 @@ Programa de la iglesia para transmitir en vivo. Es una pantalla sencilla (PC y t
 - Desde la **tableta**, por WiFi: `http://IP-de-la-PC:3300`.
 
 ## Primera vez
-1. Instala **OBS** (28 o más nuevo) y ábrelo.
-2. En OBS: **Herramientas → Ajustes del servidor WebSocket** → activa el servidor. Copia la contraseña.
-3. Abre MMMlive → **Ajustes** → pega la contraseña → Conectar.
-4. Para **Barrido** y **Página**: en OBS, en «Transiciones de escena», agrega con **+** las transiciones «Barrido luma» y «Barrer». Si faltan, MMMlive usa Fundido y avisa.
+1. Instala **OBS** (28 o más nuevo). No hace falta abrirlo.
+2. Abre MMMlive: abre OBS solo, escondido junto al reloj, con su servidor WebSocket ya configurado (contraseña propia en `ajustes.json`), y lo cierra al salir. Si OBS ya estaba abierto, lo usa tal cual (Ajustes → Conexión con OBS a mano). Se puede apagar en Ajustes → «Abrir OBS automáticamente».
+3. Para **Barrido** y **Página**: en OBS, en «Transiciones de escena», agrega con **+** las transiciones «Barrido luma» y «Barrer». Si faltan, MMMlive usa Fundido y avisa.
 
 ## Celulares por SRT
 En el celular (Moblin o Larix): transmisión SRT a `srt://IP-de-la-PC:PUERTO`, modo Caller, latencia 300 ms. MMMlive muestra la dirección exacta al agregar el celular.

@@ -13,6 +13,7 @@ const crypto = require('crypto');
 const { crearOBS } = require('./obs');
 
 const PUERTO = +process.env.PUERTO || 3300;
+const VERSION = require('./package.json').version;
 const RAIZ = process.env.MMMLIVE_CARPETA || __dirname;
 const PUBLICO = path.join(__dirname, 'public');
 const DATOS = path.join(RAIZ, 'datos');
@@ -57,7 +58,7 @@ const obs = crearOBS({
 });
 
 function estadoCompleto() {
-  return { obs: obs.estado, graficos, ajustes: { obsUrl: ajustes.obsUrl, hayClave: !!ajustes.obsClave, duracion: ajustes.duracion }, red: red() };
+  return { obs: obs.estado, graficos, ajustes: { obsUrl: ajustes.obsUrl, hayClave: !!ajustes.obsClave, duracion: ajustes.duracion, obsAuto: ajustes.obsAuto !== false }, red: red(), version: VERSION };
 }
 function red() {
   const ips = [];
@@ -78,6 +79,7 @@ async function accion(a) {
     case 'agregarCamara': return obs.agregarCamara(a.clase, limpio(a.nombre, 40));
     case 'elegirAparato': await obs.elegirAparato(limpio(a.fuente, 200), a.propiedad, limpio(a.valor, 500)); return {};
     case 'quitarCamara': await obs.quitarCamara(limpio(a.escena, 200)); return {};
+    case 'obsAuto': guardarAjustes({ obsAuto: !!a.valor }); return {};
     case 'conexion':
       guardarAjustes({ obsUrl: limpio(a.url, 200) || 'ws://127.0.0.1:4455', obsClave: a.clave == null ? ajustes.obsClave : limpio(a.clave, 200) });
       obs.reconectar(); return {};
@@ -209,4 +211,4 @@ servidor.listen(PUERTO, '0.0.0.0', () => {
   if (module.exports.alListo) module.exports.alListo();
 });
 
-module.exports = { PUERTO, alListo: null, alError: null };
+module.exports = { PUERTO, alListo: null, alError: null, estadoOBS: () => obs.estado };
