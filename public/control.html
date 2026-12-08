@@ -14,8 +14,11 @@
 <div class="marco">
   <nav class="lado" aria-label="Secciones">
     <span class="marca">MMM</span>
-    <button class="activo" aria-current="page">
+    <button class="activo" aria-current="page" data-vista="vivo">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5a14 14 0 0 1 20 0M5.5 12a9 9 0 0 1 13 0M9 15.5a4 4 0 0 1 6 0M12 19h.01"/></svg>En vivo
+    </button>
+    <button data-vista="audio">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Audio
     </button>
     <span class="espacio"></span>
     <button id="navAyuda">
@@ -28,14 +31,14 @@
 
   <div class="cuerpo">
     <header class="barra">
-      <div class="titulo"><span id="fecha"></span><h1>Transmisión en vivo</h1></div>
+      <div class="titulo"><span id="fecha"></span><h1 id="tituloVista">Transmisión en vivo</h1></div>
       <div class="estado-obs" id="estadoObs" role="status"><i></i><span>Conectando con OBS…</span></div>
       <span class="relleno"></span>
       <button class="b pildora" id="btnGrabar"><i></i><span>Grabar</span></button>
       <button class="pildora" id="btnVivo">Empezar transmisión</button>
     </header>
 
-    <div class="grilla">
+    <div class="grilla" id="vistaVivo">
       <!-- Izquierda: cámaras -->
       <div class="col">
         <section class="c">
@@ -83,11 +86,6 @@
         </div>
 
         <section class="c">
-          <div class="cab"><h2>Audio</h2><button class="enlace" id="btnNuevoAudio">+ Micrófono o consola</button></div>
-          <div class="mezclador" id="mezclador"></div>
-        </section>
-
-        <section class="c">
           <div class="cab"><h2>Banners de nombre y cargo</h2><button class="enlace" id="btnNuevoBanner">+ Nuevo banner</button></div>
           <div class="estilos" role="group" aria-label="Estilo de los banners">
             <button class="b" data-estilo="dorado"><i class="m-dorado"></i>Dorado</button>
@@ -133,8 +131,22 @@
         </section>
       </div>
     </div>
+
+    <!-- Audio: mezclador con los canales que elige el usuario -->
+    <section class="vista-audio c" id="vistaAudio" hidden>
+      <div class="cab"><h2>Mezclador</h2><span class="nota" style="margin:0 auto 0 12px">Arrastra la perilla. Doble clic: volumen normal.</span><button class="pildora negro" id="btnNuevoAudio">+ Agregar audio</button></div>
+      <div class="mezclador" id="mezclador"></div>
+    </section>
   </div>
 </div>
+
+<dialog id="dlgAudio">
+  <h3>Agregar audio</h3>
+  <p class="nota" style="margin-top:0">Elige qué canales quieres ver en el mezclador.</p>
+  <div id="listaOcultos"></div>
+  <button class="b pildora" id="btnEntradaNueva" style="width:100%;margin-top:10px">+ Nueva entrada: micrófono o consola</button>
+  <div class="botones"><button class="b pildora" data-cerrar>Listo</button></div>
+</dialog>
 
 <!-- ventanas -->
 <dialog id="dlgCamara">

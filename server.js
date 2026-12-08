@@ -102,6 +102,7 @@ async function accion(a) {
     case 'elegirAparato': await obs.elegirAparato(limpio(a.fuente, 200), a.propiedad, limpio(a.valor, 500)); return {};
     case 'quitarCamara': await obs.quitarCamara(limpio(a.escena, 200)); return {};
     case 'audioVolumen': await obs.volumenAudio(limpio(a.nombre, 200), +a.db); return {};
+    case 'audioVer': await obs.verAudio(limpio(a.nombre, 200), !!a.ver); return {};
     case 'audioMudo': await obs.mudoAudio(limpio(a.nombre, 200), !!a.mudo); return {};
     case 'agregarAudio': return obs.agregarAudio(limpio(a.nombre, 40));
     case 'quitarAudio': await obs.quitarAudio(limpio(a.nombre, 200)); return {};

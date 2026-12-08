@@ -205,55 +205,95 @@
   const textoDb = db => db <= -60 ? 'Silencio' : (db > 0 ? '+' : '') + db.toFixed(1).replace('.', ',') + ' dB';
   const ICONO_MUDO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   const ICONO_SONIDO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
-  let moviendo = null;   // deslizador que el usuario está moviendo (no se repinta)
+  const ESCALA = [6, 0, -10, -20, -30, -40, -60];
+  let moviendo = null;   // canal que el usuario está arrastrando (no se repinta)
+  const visiblesAudio = () => (E.obs.audios || []).filter(a => a.visible);
+  function ponerFader(tira, db) {
+    const p = dbAPos(db);
+    tira.style.setProperty('--vol', p + '%'); tira.style.setProperty('--vol-n', p / 100);
+    const f = tira.querySelector('.fader');
+    f.setAttribute('aria-valuenow', String(db)); f.setAttribute('aria-valuetext', textoDb(db));
+    tira.querySelector('.globo').textContent = textoDb(db);
+  }
   function pintarAudio() {
-    const cont = $('mezclador'), o = E.obs, au = o.audios || [];
+    const cont = $('mezclador'), o = E.obs, au = visiblesAudio();
     $('btnNuevoAudio').disabled = !o.conectado;
-    const claves = (o.conectado ? 'c' : 'd') + au.map(a => a.nombre + a.propio).join('|');
+    const claves = (o.conectado ? 'c' : 'd') + au.map(a => a.nombre + a.propio + a.tipo).join('|');
     if (cont.dataset.claves !== claves) {
       cont.dataset.claves = claves;
       cont.innerHTML = !o.conectado ? '<div class="vacio">Esperando a OBS…</div>'
-        : !au.length ? '<div class="vacio">No hay ninguna entrada de audio. Agrega el micrófono o la consola con «+ Micrófono o consola».</div>'
-        : au.map(a => `<div class="canal" data-audio="${esc(a.nombre)}">
-            <div class="canal-cab"><b>${esc(a.nombre)}</b><small>${esc(NOMBRES_AUDIO[a.tipo] || 'Audio')}</small>
-              ${a.propio ? `<button class="enlace quitar" data-quitaraudio="${esc(a.nombre)}" aria-label="Quitar ${esc(a.nombre)}" title="Quitar">×</button>` : ''}</div>
-            <div class="canal-fila">
-              <button class="b mudo" data-mudo="${esc(a.nombre)}"></button>
-              <div class="pista"><div class="nivel"><i></i></div><input type="range" min="0" max="100" step="1" aria-label="Volumen de ${esc(a.nombre)}"></div>
-              <output></output>
+        : !au.length ? '<div class="vacio">Todavía no hay canales. Toca «+ Agregar audio» y elige tu micrófono o tu consola.</div>'
+        : au.map(a => `<div class="tira" data-audio="${esc(a.nombre)}">
+            <button class="enlace ocultar" data-ocultaraudio="${esc(a.nombre)}" aria-label="Quitar ${esc(a.nombre)} del mezclador" title="Quitar del mezclador">×</button>
+            <div class="fader" role="slider" tabindex="0" aria-label="Volumen de ${esc(a.nombre)}" aria-valuemin="-60" aria-valuemax="6">
+              <div class="escala" aria-hidden="true">${ESCALA.map(d => `<span style="bottom:${dbAPos(d)}%">${d > 0 ? '+' + d : d}</span>`).join('')}</div>
+              <div class="riel"><i class="vol"></i><i class="medidor"></i></div>
+              <div class="perilla"><span class="globo"></span></div>
             </div>
+            <button class="b mudo" data-mudo="${esc(a.nombre)}"></button>
+            <div class="tira-pie"><b title="${esc(a.nombre)}">${esc(a.nombre)}</b><small>${esc(NOMBRES_AUDIO[a.tipo] || 'Audio')}</small></div>
           </div>`).join('');
-      cont.querySelectorAll('.canal input').forEach(r => {
-        const nombre = r.closest('.canal').dataset.audio;
-        let espera = null;
-        r.oninput = () => {
-          moviendo = r; const db = posADb(+r.value);
-          r.closest('.canal').querySelector('output').textContent = textoDb(db);
-          clearTimeout(espera); espera = setTimeout(() => accion({ tipo: 'audioVolumen', nombre, db }).catch(() => {}), 60);
-        };
-        r.onchange = () => { moviendo = null; };
-        r.ondblclick = () => { r.value = 80; r.oninput(); moviendo = null; };   // doble clic: volumen normal
-      });
+      cont.querySelectorAll('.tira').forEach(prepararFader);
     }
-    cont.querySelectorAll('.canal').forEach(d => {
+    cont.querySelectorAll('.tira').forEach(d => {
       const a = au.find(x => x.nombre === d.dataset.audio); if (!a) return;
       d.classList.toggle('apagado', a.mudo);
       const m = d.querySelector('.mudo');
-      m.innerHTML = a.mudo ? ICONO_MUDO : ICONO_SONIDO;
+      m.innerHTML = a.mudo ? ICONO_MUDO + '<span>Silenciado</span>' : ICONO_SONIDO + '<span>Sonando</span>';
       m.setAttribute('aria-label', a.mudo ? `Activar ${a.nombre}` : `Silenciar ${a.nombre}`);
-      m.title = a.mudo ? 'Silenciado: toca para activar' : 'Toca para silenciar';
-      const r = d.querySelector('input');
-      if (r !== moviendo) { r.value = dbAPos(a.db); d.querySelector('output').textContent = textoDb(a.db); }
+      if (d !== moviendo) ponerFader(d, a.db);
     });
+  }
+  // la perilla se arrastra con el mouse, el dedo o el lápiz; también con las flechas del teclado
+  function prepararFader(tira) {
+    const nombre = tira.dataset.audio, f = tira.querySelector('.fader'), riel = tira.querySelector('.riel');
+    let espera = null, db = 0;
+    const enviarDb = () => { clearTimeout(espera); espera = setTimeout(() => accion({ tipo: 'audioVolumen', nombre, db }).catch(() => {}), 50); };
+    const desdeY = y => {
+      const r = riel.getBoundingClientRect();
+      const p = Math.max(0, Math.min(100, (r.bottom - y) / r.height * 100));
+      db = posADb(Math.round(p)); ponerFader(tira, db); enviarDb();
+    };
+    f.onpointerdown = e => { moviendo = tira; f.setPointerCapture(e.pointerId); tira.classList.add('tocando'); desdeY(e.clientY); };
+    f.onpointermove = e => { if (moviendo === tira) desdeY(e.clientY); };
+    f.onpointerup = f.onpointercancel = () => { moviendo = null; tira.classList.remove('tocando'); };
+    f.ondblclick = () => { db = 0; ponerFader(tira, 0); enviarDb(); };
+    f.onkeydown = e => {
+      const pasos = { ArrowUp: 2, ArrowRight: 2, ArrowDown: -2, ArrowLeft: -2, PageUp: 10, PageDown: -10 };
+      if (!(e.key in pasos)) return;
+      e.preventDefault();
+      const actual = dbAPos(+f.getAttribute('aria-valuenow') || 0);
+      db = posADb(Math.max(0, Math.min(100, actual + pasos[e.key]))); ponerFader(tira, db); enviarDb();
+    };
   }
   function pintarNiveles(n) {
-    document.querySelectorAll('#mezclador .canal').forEach(d => {
+    document.querySelectorAll('#mezclador .tira').forEach(d => {
       const v = n[d.dataset.audio] || 0;
-      const db = v > 0 ? 20 * Math.log10(v) : -60;
-      d.querySelector('.nivel i').style.transform = `scaleX(${(1 - Math.max(0, Math.min(1, (db + 60) / 60))).toFixed(3)})`;
+      d.style.setProperty('--nivel', (v > 0 ? dbAPos(20 * Math.log10(v)) : 0) + '%');
     });
   }
-  $('btnNuevoAudio').onclick = () => abrirNuevaCamara('audio');
+  // ventana «Agregar audio»: canales de OBS que no se ven + crear una entrada nueva
+  function abrirAgregarAudio() {
+    const ocultos = (E.obs.audios || []).filter(a => !a.visible);
+    $('listaOcultos').innerHTML = ocultos.length ? ocultos.map(a => `<div class="canal-oculto"><span><b>${esc(a.nombre)}</b><small>${esc(NOMBRES_AUDIO[a.tipo] || 'Audio')}</small></span>
+        <button class="b pildora" data-veraudio="${esc(a.nombre)}">Mostrar</button></div>`).join('')
+      : '<p class="nota">Todos los canales de OBS ya están en el mezclador.</p>';
+    $('dlgAudio').showModal();
+  }
+  $('btnNuevoAudio').onclick = abrirAgregarAudio;
+  $('btnEntradaNueva').onclick = () => { $('dlgAudio').close(); abrirNuevaCamara('audio'); };
+
+  // ---------- secciones (barra de la izquierda) ----------
+  function verVista(v) {
+    document.querySelectorAll('nav.lado [data-vista]').forEach(b => {
+      const si = b.dataset.vista === v; b.classList.toggle('activo', si);
+      if (si) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    $('vistaVivo').hidden = v !== 'vivo';
+    $('vistaAudio').hidden = v !== 'audio';
+    $('tituloVista').textContent = v === 'audio' ? 'Audio' : 'Transmisión en vivo';
+  }
+  document.querySelectorAll('nav.lado [data-vista]').forEach(b => { b.onclick = () => verVista(b.dataset.vista); });
 
 
   // ---------- eventos del servidor ----------
@@ -279,10 +319,13 @@
       return;
     }
     if (t.dataset.mudo) { const a = (E.obs.audios || []).find(x => x.nombre === t.dataset.mudo); return accion({ tipo: 'audioMudo', nombre: t.dataset.mudo, mudo: !(a && a.mudo) }).catch(() => {}); }
-    if (t.dataset.quitaraudio) {
-      if (confirm(`¿Quitar «${t.dataset.quitaraudio}»?`)) accion({ tipo: 'quitarAudio', nombre: t.dataset.quitaraudio }).catch(() => {});
+    if (t.dataset.ocultaraudio) {
+      const a = (E.obs.audios || []).find(x => x.nombre === t.dataset.ocultaraudio);
+      if (a && a.propio) { if (confirm(`¿Borrar la entrada «${a.nombre}»?`)) accion({ tipo: 'quitarAudio', nombre: a.nombre }).catch(() => {}); }
+      else accion({ tipo: 'audioVer', nombre: t.dataset.ocultaraudio, ver: false }).catch(() => {});
       return;
     }
+    if (t.dataset.veraudio) { t.disabled = true; accion({ tipo: 'audioVer', nombre: t.dataset.veraudio, ver: true }).then(() => t.closest('.canal-oculto').remove()).catch(() => { t.disabled = false; }); return; }
     if (t.dataset.clase) return abrirNuevaCamara(t.dataset.clase);
     if (t.dataset.ajustar) return abrirMedio(t.dataset.ajustar);
     if (t.dataset.estilo) return accion({ tipo: 'bannerEstilo', estilo: t.dataset.estilo }).catch(() => {});

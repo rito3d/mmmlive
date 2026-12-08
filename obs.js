@@ -300,7 +300,10 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   async function leerAudio() {
     if (!estado.conectado) return;
     const { inputs } = await obs.call('GetInputList');
-    const propios = new Set(leerAjustes().audios || []);
+    const aj = leerAjustes();
+    const propios = new Set(aj.audios || []);
+    // qué canales se ven en el mezclador: los que eligió el usuario (al principio: micrófonos y los de MMMlive)
+    const visibles = Array.isArray(aj.audioVisibles) ? new Set(aj.audioVisibles) : null;
     const lista = [];
     await Promise.all(inputs.filter(i => i.inputName !== GRAFICOS).map(async i => {
       try {
@@ -308,7 +311,9 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
           obs.call('GetInputVolume', { inputName: i.inputName }),
           obs.call('GetInputMute', { inputName: i.inputName })
         ]);
-        lista.push({ nombre: i.inputName, tipo: i.unversionedInputKind || i.inputKind || '', db: Math.round(Math.max(-100, v.inputVolumeDb) * 10) / 10, mudo: !!m.inputMuted, propio: propios.has(i.inputName) });
+        const tipo = i.unversionedInputKind || i.inputKind || '';
+        const visible = visibles ? visibles.has(i.inputName) : (propios.has(i.inputName) || tipo === 'wasapi_input_capture');
+        lista.push({ nombre: i.inputName, tipo, db: Math.round(Math.max(-100, v.inputVolumeDb) * 10) / 10, mudo: !!m.inputMuted, propio: propios.has(i.inputName), visible });
       } catch { /* no tiene sonido (fotos, gráficos…) */ }
     }));
     const orden = n => inputs.findIndex(i => i.inputName === n);
@@ -318,6 +323,12 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   async function volumenAudio(nombre, db) {
     exige();
     await obs.call('SetInputVolume', { inputName: nombre, inputVolumeDb: Math.max(-100, Math.min(20, +db || 0)) });
+  }
+  // mostrar u ocultar un canal en el mezclador (no cambia nada en OBS)
+  async function verAudio(nombre, ver) {
+    const actuales = estado.audios.filter(a => a.visible).map(a => a.nombre).filter(n => n !== nombre);
+    guardarAjustes({ audioVisibles: ver ? [...actuales, nombre] : actuales });
+    await leerAudio();
   }
   async function mudoAudio(nombre, mudo) { exige(); await obs.call('SetInputMute', { inputName: nombre, inputMuted: !!mudo }); }
 
@@ -332,7 +343,8 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     const { scenes } = await obs.call('GetSceneList');
     if (!scenes.some(s => s.sceneName === AYUDANTE)) await obs.call('CreateScene', { sceneName: AYUDANTE });
     await obs.call('CreateInput', { sceneName: AYUDANTE, inputName: nombre, inputKind: 'wasapi_input_capture', inputSettings: {} });
-    guardarAjustes({ audios: [...(leerAjustes().audios || []), nombre] });
+    const vis = estado.audios.filter(a => a.visible).map(a => a.nombre);
+    guardarAjustes({ audios: [...(leerAjustes().audios || []), nombre], audioVisibles: [...vis, nombre] });
     await asegurarGraficos().catch(() => {});
     let opciones = [];
     try {
@@ -347,7 +359,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     const propios = leerAjustes().audios || [];
     if (!propios.includes(nombre)) throw new Error('Esa fuente de audio no la creó MMMlive. Quítala desde OBS.');
     await obs.call('RemoveInput', { inputName: nombre }).catch(() => {});
-    guardarAjustes({ audios: propios.filter(n => n !== nombre) });
+    guardarAjustes({ audios: propios.filter(n => n !== nombre), audioVisibles: estado.audios.filter(a => a.visible && a.nombre !== nombre).map(a => a.nombre) });
     await leerAudio().catch(() => {});
   }
 
@@ -358,7 +370,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   }
 
   conectar();
-  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, agregarAudio, quitarAudio, GRAFICOS };
+  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, verAudio, agregarAudio, quitarAudio, GRAFICOS };
 }
 
 module.exports = { crearOBS, GRAFICOS, AYUDANTE, TIPOS_TRANSICION };
