@@ -3,7 +3,9 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const BADGES = ['var(--g-naranja)', 'var(--g-morado)', 'var(--g-rosa)', 'var(--g-verde)'];
-  let E = { obs: { conectado: false, escenas: [] }, graficos: { banners: [], logo: {} }, ajustes: {}, red: { ips: [], puerto: 3300 } };
+  let E = { obs: { conectado: false, escenas: [] }, graficos: { banners: [], logo: {} }, medios: [], ajustes: {}, red: { ips: [], puerto: 3300 } };
+  const esMedio = n => (E.medios || []).some(m => m.escena === n);
+  const camaras = () => (E.obs.escenas || []).filter(c => !esMedio(c.nombre));
 
   // ---------- avisos ----------
   function aviso(msg, error) {
@@ -48,8 +50,8 @@
     // cámaras
     const lista = $('listaCamaras');
     if (!o.conectado) lista.innerHTML = `<div class="vacio">${esc(o.error || 'Esperando a OBS…')}</div>`;
-    else if (!o.escenas.length) lista.innerHTML = '<div class="vacio">Todavía no hay cámaras. Agrega una abajo.</div>';
-    else lista.innerHTML = o.escenas.map((c, i) => {
+    else if (!camaras().length) lista.innerHTML = '<div class="vacio">Todavía no hay cámaras. Agrega una abajo.</div>';
+    else lista.innerHTML = camaras().map((c, i) => {
       const cls = c.nombre === o.programa ? 'aire' : c.nombre === o.previa ? 'prox' : '';
       const est = cls === 'aire' ? 'Al aire' : cls === 'prox' ? 'Próxima' : '';
       return `<div style="display:flex;gap:6px;align-items:center">
@@ -61,7 +63,7 @@
         ${c.tipo ? `<button class="enlace" data-quitar="${esc(c.nombre)}" aria-label="Quitar ${esc(c.nombre)}" title="Quitar" style="margin-bottom:8px;font-size:16px;color:var(--tenue)">×</button>` : ''}
       </div>`;
     }).join('');
-    $('statCamaras').textContent = o.escenas.length;
+    $('statCamaras').textContent = camaras().length;
 
     // celulares SRT
     const srt = o.escenas.filter(c => c.tipo === 'celular');
@@ -75,10 +77,11 @@
 
     // multivista
     const mv = $('multivista');
-    const claves = o.escenas.map(c => c.nombre).join('\n');
+    const vistas = camaras();
+    const claves = vistas.map(c => c.nombre).join('\n');
     if (mv.dataset.claves !== claves) {
       mv.dataset.claves = claves;
-      mv.innerHTML = o.escenas.map((c, i) => `<button class="mini" data-escena="${esc(c.nombre)}"><img alt="" hidden>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}<span>${esc(c.nombre)}</span></button>`).join('');
+      mv.innerHTML = vistas.map((c, i) => `<button class="mini" data-escena="${esc(c.nombre)}"><img alt="" hidden>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}<span>${esc(c.nombre)}</span></button>`).join('');
     }
     mv.querySelectorAll('.mini').forEach(b => { b.classList.toggle('aire', b.dataset.escena === o.programa); b.classList.toggle('prox', b.dataset.escena === o.previa); });
 
@@ -91,6 +94,7 @@
     // duración
     document.querySelectorAll('[data-dur]').forEach(b => b.classList.toggle('sel', +b.dataset.dur === +(E.ajustes.duracion || 1000)));
     pintarGraficos();
+    pintarMedios();
   }
 
   function pintarGraficos() {
@@ -123,6 +127,27 @@
     }
   }
 
+  function pintarMedios() {
+    const o = E.obs, cont = $('medios'), ms = E.medios || [];
+    $('btnCortinilla').disabled = !o.conectado || !ms.some(m => m.cortinilla);
+    const claves = ms.map(m => m.id + m.nombre + m.cortinilla).join('|');
+    if (cont.dataset.claves !== claves) {
+      cont.dataset.claves = claves;
+      cont.innerHTML = ms.length ? ms.map(m => `<div class="medio" data-medio="${esc(m.id)}">
+          <button class="toca" data-escena="${esc(m.escena)}" aria-label="Preparar ${esc(m.nombre)}">
+            ${m.tipo === 'video' ? `<video src="/medios/${encodeURIComponent(m.archivo)}#t=0.5" muted preload="metadata"></video>` : `<img src="/medios/${encodeURIComponent(m.archivo)}" alt="" loading="lazy">`}
+            <span class="tipo ${m.cortinilla ? 'cort' : ''}">${m.cortinilla ? 'Cortinilla' : m.tipo === 'video' ? 'Video' : 'Foto'}</span>
+            <span class="etq">${esc(m.nombre)}</span>
+          </button>
+          <button class="mas" data-ajustar="${esc(m.id)}" aria-label="Opciones de ${esc(m.nombre)}">⋯</button>
+        </div>`).join('') : '<div class="vacio" style="grid-column:1/-1">Sube una intro, una foto de ofrendas o una cortinilla.</div>';
+    }
+    cont.querySelectorAll('.medio').forEach(d => {
+      const m = ms.find(x => x.id === d.dataset.medio); if (!m) return;
+      d.classList.toggle('aire', m.escena === o.programa); d.classList.toggle('prox', m.escena === o.previa);
+    });
+  }
+
   // ---------- imágenes en vivo de OBS ----------
   function cargarCaptura(img, escena, ancho) {
     return new Promise(ok => {
@@ -152,6 +177,7 @@
     es.addEventListener('todo', e => { E = JSON.parse(e.data); pintar(); });
     es.addEventListener('obs', e => { E.obs = JSON.parse(e.data); pintar(); });
     es.addEventListener('graficos', e => { E.graficos = JSON.parse(e.data); pintarGraficos(); });
+    es.addEventListener('medios', e => { E.medios = JSON.parse(e.data); pintar(); });
     es.onerror = () => { es.close(); setTimeout(conectar, 2000); };
   }
 
@@ -167,6 +193,7 @@
       return;
     }
     if (t.dataset.clase) return abrirNuevaCamara(t.dataset.clase);
+    if (t.dataset.ajustar) return abrirMedio(t.dataset.ajustar);
     if (t.dataset.estilo) return accion({ tipo: 'bannerEstilo', estilo: t.dataset.estilo }).catch(() => {});
     if (t.dataset.banner) return accion({ tipo: 'bannerMostrar', id: t.dataset.banner }).catch(() => {});
     if (t.dataset.editar) return abrirBanner(t.dataset.editar);
@@ -218,6 +245,46 @@
     }
     $('dlgListo').showModal();
   }
+
+  // ---------- fotos y videos ----------
+  $('btnSubirMedio').onclick = () => $('archivoMedio').click();
+  $('archivoMedio').onchange = async () => {
+    const archivos = [...$('archivoMedio').files]; $('archivoMedio').value = '';
+    for (const f of archivos) {
+      aviso(`Subiendo «${f.name}»…`);
+      try {
+        const r = await fetch('/api/medio', { method: 'POST', headers: { 'X-Nombre': encodeURIComponent(f.name) }, body: f });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'No se pudo subir.');
+        aviso(`«${j.medio.nombre}» listo`);
+      } catch (e) { aviso(e.message, true); }
+    }
+  };
+  let medioAbierto = null;
+  function abrirMedio(id) {
+    const m = (E.medios || []).find(x => x.id === id); if (!m) return;
+    medioAbierto = m.id;
+    $('medTitulo').textContent = m.nombre;
+    $('dlgMedio').classList.toggle('video', m.tipo === 'video');
+    const v = $('medVista'); v.textContent = '';
+    const el = document.createElement(m.tipo === 'video' ? 'video' : 'img');
+    el.src = '/medios/' + encodeURIComponent(m.archivo);
+    if (m.tipo === 'video') { el.muted = true; el.controls = true; } else el.alt = m.nombre;
+    v.appendChild(el);
+    $('medBucle').setAttribute('aria-pressed', String(!!m.bucle));
+    $('medVolver').setAttribute('aria-pressed', String(!!m.volver));
+    $('medCort').setAttribute('aria-pressed', String(!!m.cortinilla));
+    $('dlgMedio').showModal();
+  }
+  const interruptorMedio = (id, campo) => { $(id).onclick = () => {
+    const v = $(id).getAttribute('aria-pressed') !== 'true'; $(id).setAttribute('aria-pressed', String(v));
+    if (campo === 'cortinilla' && v) aviso('Listo: usa el botón «Cortinilla» para cambiar de cámara');
+    accion({ tipo: 'medioAjustar', id: medioAbierto, [campo]: v }).catch(() => {});
+  }; };
+  interruptorMedio('medBucle', 'bucle'); interruptorMedio('medVolver', 'volver'); interruptorMedio('medCort', 'cortinilla');
+  $('medBorrar').onclick = () => { if (confirm('¿Borrar esta foto o video? También se quita de OBS.')) accion({ tipo: 'medioBorrar', id: medioAbierto }).then(() => $('dlgMedio').close(), () => {}); };
+  $('dlgMedio').addEventListener('close', () => { const v = $('medVista').querySelector('video'); if (v) v.pause(); });
+  $('btnCortinilla').onclick = () => accion({ tipo: 'cortinilla' }).catch(() => {});
 
   // ---------- banners ----------
   let bannerEditando = null;
@@ -285,7 +352,7 @@
   // ---------- teclado ----------
   document.addEventListener('keydown', e => {
     if (e.target.matches('input, textarea, select') || document.querySelector('dialog[open]')) return;
-    if (/^[1-9]$/.test(e.key)) { const c = E.obs.escenas[+e.key - 1]; if (c) accion({ tipo: 'previa', escena: c.nombre }).catch(() => {}); }
+    if (/^[1-9]$/.test(e.key)) { const c = camaras()[+e.key - 1]; if (c) accion({ tipo: 'previa', escena: c.nombre }).catch(() => {}); }
     else if (e.key === 'Enter') { e.preventDefault(); accion({ tipo: 'transicion', transicion: 'corte' }).catch(() => {}); }
     else if (e.key === ' ') { e.preventDefault(); accion({ tipo: 'transicion', transicion: 'fundido' }).catch(() => {}); }
   });

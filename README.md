@@ -6,6 +6,7 @@ Programa de la iglesia para transmitir en vivo. Es una pantalla sencilla (PC y t
 - **Cámaras**: «+ Celular» crea una cámara por SRT con su propio puerto (9000, 9001…), «+ HDMI» una capturadora y «+ NDI» una cámara NDI (necesita el complemento DistroAV en OBS). Cada cámara es una escena de OBS.
 - **Próxima y Al aire**: toca una cámara para prepararla y pásala al aire con **Cortar, Fundido, Barrido o Página**.
 - **Banners de nombre y cargo** y **logo mosca** (imagen o video), animados como en MMM LED. Salen en una página que OBS pone encima de las cámaras (`MMMlive · Gráficos`).
+- **Fotos y videos**: intro, ofrendas, anuncios. Se suben con «+ Subir», cada uno es una escena de OBS; opciones de bucle, volver a la cámara anterior al terminar y **cortinilla** (tapa la pantalla y cambia de cámara a la mitad, sin configurar nada en OBS).
 - **Empezar transmisión** y **Grabar** (la clave de YouTube/Facebook se pone en OBS → Ajustes → Emisión).
 - Desde la **tableta**, por WiFi: `http://IP-de-la-PC:3300`.
 

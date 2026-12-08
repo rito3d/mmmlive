@@ -48,6 +48,11 @@
           </div>
         </section>
         <section class="c">
+          <div class="cab"><h2>Fotos y videos</h2><button class="enlace" id="btnSubirMedio">+ Subir</button></div>
+          <input type="file" id="archivoMedio" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mkv" multiple hidden>
+          <div class="medios" id="medios"><div class="vacio">Sube una intro, una foto de ofrendas o una cortinilla.</div></div>
+        </section>
+        <section class="c">
           <div class="cab"><h2>Celulares conectados por SRT</h2></div>
           <div id="listaSrt" class="nota" style="margin:0">Agrega un celular con «+ Celular» y aquí verás la dirección que debes poner en la app.</div>
         </section>
@@ -71,6 +76,7 @@
           <button class="b pildora" data-trans="fundido" title="Tecla Espacio">Fundido</button>
           <button class="b pildora" data-trans="barrido">Barrido</button>
           <button class="b pildora" data-trans="pagina">Página</button>
+          <button class="pildora cortina" id="btnCortinilla" title="Primero marca una foto o un video como cortinilla">Cortinilla</button>
           <div class="duracion" role="group" aria-label="Duración">Duración
             <button class="b" data-dur="500">0,5 s</button><button class="b" data-dur="1000">1 s</button><button class="b" data-dur="2000">2 s</button>
           </div>
@@ -144,6 +150,15 @@
   <div class="botones"><button class="pildora negro" data-cerrar>Listo</button></div>
 </dialog>
 
+<dialog id="dlgMedio">
+  <h3 id="medTitulo">Foto o video</h3>
+  <div class="logo-vista" id="medVista" style="height:150px"></div>
+  <div class="fila-aj solo-video"><div><b>Repetir en bucle</b><small>El video vuelve a empezar al terminar.</small></div><button class="interruptor" id="medBucle" aria-pressed="false" aria-label="Repetir en bucle"></button></div>
+  <div class="fila-aj solo-video"><div><b>Al terminar, volver a la cámara anterior</b><small>Ideal para la intro del culto.</small></div><button class="interruptor" id="medVolver" aria-pressed="false" aria-label="Volver a la cámara anterior"></button></div>
+  <div class="fila-aj"><div><b>Usar como cortinilla</b><small>Tapa la pantalla al cambiar de cámara con el botón «Cortinilla». Mejor un video corto (1 a 2 s) o una foto.</small></div><button class="interruptor" id="medCort" aria-pressed="false" aria-label="Usar como cortinilla"></button></div>
+  <div class="botones"><button class="b pildora" id="medBorrar" style="margin-right:auto">Borrar</button><button class="pildora negro" data-cerrar>Listo</button></div>
+</dialog>
+
 <dialog id="dlgBanner">
   <h3 id="banTitulo">Nuevo banner</h3>
   <label for="banNombre">Nombre</label><input type="text" id="banNombre" maxlength="80" placeholder="Por ejemplo: Pastor Juan">
@@ -172,6 +187,7 @@
     <li>MMMlive abre <b>OBS</b> solo y escondido (ícono junto al reloj de Windows). Solo hace falta tener OBS instalado.</li>
     <li>Agrega cámaras con <b>+ Celular</b>, <b>+ HDMI</b> o <b>+ NDI</b>. Cada cámara es una escena de OBS.</li>
     <li>Toca una cámara para dejarla en <b>Próxima</b> y pásala <b>al aire</b> con Cortar, Fundido, Barrido o Página.</li>
+    <li><b>Fotos y videos</b>: súbelos con «+ Subir», tócalos para dejarlos en Próxima y pásalos al aire. Con ⋯ eliges bucle, volver a la cámara anterior o usarlos como cortinilla.</li>
     <li>Barrido y Página usan las transiciones «Barrido luma» y «Barrer» de OBS: agrégalas una vez en OBS (Transiciones de escena → +).</li>
     <li>La clave de YouTube o Facebook se pone en OBS (Ajustes → Emisión). Después usa <b>Empezar transmisión</b>.</li>
   </ol>

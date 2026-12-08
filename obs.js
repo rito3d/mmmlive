@@ -23,13 +23,13 @@ const TIPOS_CAMARA = {
   ndi: { kind: 'ndi_source', lista: 'ndi_source_name' }
 };
 
-function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes }) {
+function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTerminarMedio }) {
   const obs = new OBSWebSocket();
   const estado = {
     conectado: false, error: '', escenas: [], programa: '', previa: '',
     transiciones: [], vivo: false, grabando: false, tiempo: '', lienzo: { ancho: 1920, alto: 1080 }
   };
-  let reintento = null, refrescando = null;
+  let reintento = null, refrescando = null, anteriorPrograma = '';
   const avisar = () => { try { alCambio(estado); } catch {} };
 
   // ---------- conexión (se reintenta sola cada 3 s si OBS está cerrado) ----------
@@ -68,6 +68,9 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes }) {
   ['CurrentProgramSceneChanged', 'CurrentPreviewSceneChanged', 'SceneListChanged', 'SceneCreated', 'SceneRemoved',
     'SceneNameChanged', 'StreamStateChanged', 'RecordStateChanged', 'StudioModeStateChanged', 'CurrentSceneTransitionChanged']
     .forEach(ev => obs.on(ev, cambio));
+  // para «volver a la cámara anterior» cuando termina un video
+  obs.on('CurrentProgramSceneChanged', ({ sceneName }) => { if (sceneName !== estado.programa && estado.programa) anteriorPrograma = estado.programa; });
+  obs.on('MediaInputPlaybackEnded', ({ inputName }) => { try { alTerminarMedio && alTerminarMedio(inputName); } catch {} });
   obs.on('StudioModeStateChanged', ({ studioModeEnabled }) => { if (!studioModeEnabled) obs.call('SetStudioModeEnabled', { studioModeEnabled: true }).catch(() => {}); });
 
   // ---------- primera vez: modo estudio y fuente de gráficos ----------
@@ -213,6 +216,45 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes }) {
     await refrescar();
   }
 
+  // ---------- fotos y videos ----------
+  async function nombreLibre(base) {
+    const { scenes } = await obs.call('GetSceneList');
+    const usados = new Set(scenes.map(s => s.sceneName));
+    let nombre = base, n = 2;
+    while (usados.has(nombre)) nombre = `${base} ${n++}`;
+    return nombre;
+  }
+  async function agregarMedio({ nombre, ruta, tipo, bucle }) {
+    exige();
+    const escena = await nombreLibre(String(nombre || 'Video').slice(0, 40));
+    const fuente = `${escena} (${tipo === 'video' ? 'video' : 'foto'})`;
+    const inputSettings = tipo === 'video'
+      ? { is_local_file: true, local_file: ruta, looping: !!bucle, restart_on_activate: true, close_when_inactive: true, clear_on_media_end: false, hw_decode: true }
+      : { file: ruta };
+    await obs.call('CreateScene', { sceneName: escena });
+    const { sceneItemId } = await obs.call('CreateInput', { sceneName: escena, inputName: fuente, inputKind: tipo === 'video' ? 'ffmpeg_source' : 'image_source', inputSettings });
+    await obs.call('SetSceneItemTransform', {
+      sceneName: escena, sceneItemId,
+      sceneItemTransform: { positionX: 0, positionY: 0, alignment: 5, boundsType: 'OBS_BOUNDS_SCALE_INNER', boundsAlignment: 0, boundsWidth: estado.lienzo.ancho, boundsHeight: estado.lienzo.alto }
+    }).catch(() => {});
+    const { sceneItems } = await obs.call('GetSceneItemList', { sceneName: escena });
+    if (!sceneItems.some(i => i.sourceName === GRAFICOS)) await obs.call('CreateSceneItem', { sceneName: escena, sourceName: GRAFICOS }).catch(() => {});
+    await refrescar();
+    return { escena, fuente };
+  }
+  async function quitarMedio(escena, fuente) {
+    exige();
+    await obs.call('RemoveScene', { sceneName: escena }).catch(() => {});
+    if (fuente) await obs.call('RemoveInput', { inputName: fuente }).catch(() => {});
+    await refrescar();
+  }
+  async function bucleMedio(fuente, bucle) { exige(); await obs.call('SetInputSettings', { inputName: fuente, inputSettings: { looping: !!bucle } }); }
+  async function volverAnterior() {
+    if (!anteriorPrograma || !estado.escenas.some(e => e.nombre === anteriorPrograma)) return;
+    await obs.call('SetCurrentPreviewScene', { sceneName: anteriorPrograma });
+    await transicion('fundido');
+  }
+
   async function vivo(encender) { exige(); await obs.call(encender ? 'StartStream' : 'StopStream'); }
   async function grabar(encender) { exige(); await obs.call(encender ? 'StartRecord' : 'StopRecord'); }
 
@@ -231,7 +273,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes }) {
   }
 
   conectar();
-  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, vivo, grabar, captura, reconectar, refrescar, GRAFICOS };
+  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, GRAFICOS };
 }
 
 module.exports = { crearOBS, GRAFICOS, AYUDANTE, TIPOS_TRANSICION };

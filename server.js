@@ -18,15 +18,17 @@ const RAIZ = process.env.MMMLIVE_CARPETA || __dirname;
 const PUBLICO = path.join(__dirname, 'public');
 const DATOS = path.join(RAIZ, 'datos');
 const LOGOS = path.join(DATOS, 'logos');
+const MEDIOS = path.join(DATOS, 'medios');   // fotos y videos (intro, ofrendas, cortinillas)
 const ARCH_AJUSTES = path.join(DATOS, 'ajustes.json');
 const ARCH_GRAFICOS = path.join(DATOS, 'graficos.json');
-for (const d of [DATOS, LOGOS]) fs.mkdirSync(d, { recursive: true });
+for (const d of [DATOS, LOGOS, MEDIOS]) fs.mkdirSync(d, { recursive: true });
 
 // ---------- datos guardados ----------
 function leerJSON(arch, def) { try { return Object.assign(def, JSON.parse(fs.readFileSync(arch, 'utf8'))); } catch { return def; } }
 function escribirJSON(arch, obj) { const tmp = arch + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(obj, null, 2)); fs.renameSync(tmp, arch); }
 
-let ajustes = leerJSON(ARCH_AJUSTES, { obsUrl: 'ws://127.0.0.1:4455', obsClave: '', camaras: {}, duracion: 1000 });
+let ajustes = leerJSON(ARCH_AJUSTES, { obsUrl: 'ws://127.0.0.1:4455', obsClave: '', camaras: {}, medios: [], duracion: 1000 });
+if (!Array.isArray(ajustes.medios)) ajustes.medios = [];
 const guardarAjustes = cambios => { Object.assign(ajustes, cambios); escribirJSON(ARCH_AJUSTES, ajustes); };
 
 // Gráficos que se ven encima de las cámaras
@@ -54,11 +56,17 @@ setInterval(() => { for (const r of clientes) { try { r.write(': latido\n\n'); }
 const urlGraficos = () => `http://127.0.0.1:${PUERTO}/grafico.html`;
 const obs = crearOBS({
   urlGraficos, leerAjustes: () => ajustes, guardarAjustes,
-  alCambio: e => enviar('obs', e)
+  alCambio: e => enviar('obs', e),
+  // un video con «volver a la cámara anterior» terminó estando al aire
+  alTerminarMedio: fuente => {
+    const m = ajustes.medios.find(x => x.fuente === fuente);
+    if (m && m.volver && obs.estado.programa === m.escena) obs.volverAnterior().catch(() => {});
+  }
 });
+const enviarMedios = () => enviar('medios', ajustes.medios);
 
 function estadoCompleto() {
-  return { obs: obs.estado, graficos, ajustes: { obsUrl: ajustes.obsUrl, hayClave: !!ajustes.obsClave, duracion: ajustes.duracion, obsAuto: ajustes.obsAuto !== false }, red: red(), version: VERSION };
+  return { obs: obs.estado, graficos, medios: ajustes.medios, ajustes: { obsUrl: ajustes.obsUrl, hayClave: !!ajustes.obsClave, duracion: ajustes.duracion, obsAuto: ajustes.obsAuto !== false }, red: red(), version: VERSION };
 }
 function red() {
   const ips = [];
@@ -68,6 +76,13 @@ function red() {
 
 // ---------- acciones del Control ----------
 let quitarBanner = null;
+// cortinilla: la página de gráficos la reproduce encima de todo y avisa cuándo cortar (a la mitad)
+let cortinilla = null;
+function cortarCortinilla(token) {
+  if (!cortinilla || cortinilla.token !== token) return;
+  clearTimeout(cortinilla.reserva); cortinilla = null;
+  obs.transicion('corte').catch(() => {});
+}
 const limpio = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max);
 async function accion(a) {
   switch (a.tipo) {
@@ -83,6 +98,32 @@ async function accion(a) {
     case 'conexion':
       guardarAjustes({ obsUrl: limpio(a.url, 200) || 'ws://127.0.0.1:4455', obsClave: a.clave == null ? ajustes.obsClave : limpio(a.clave, 200) });
       obs.reconectar(); return {};
+    // ---- fotos y videos ----
+    case 'medioAjustar': {
+      const m = ajustes.medios.find(x => x.id === a.id); if (!m) throw new Error('No existe.');
+      if ('bucle' in a) { m.bucle = !!a.bucle; await obs.bucleMedio(m.fuente, m.bucle).catch(() => {}); }
+      if ('volver' in a) m.volver = !!a.volver;
+      if ('cortinilla' in a) { ajustes.medios.forEach(x => { x.cortinilla = false; }); m.cortinilla = !!a.cortinilla; }
+      guardarAjustes({ medios: ajustes.medios }); enviarMedios(); return {};
+    }
+    case 'medioBorrar': {
+      const m = ajustes.medios.find(x => x.id === a.id); if (!m) return {};
+      await obs.quitarMedio(m.escena, m.fuente).catch(() => {});
+      try { fs.unlinkSync(path.join(MEDIOS, m.archivo)); } catch {}
+      guardarAjustes({ medios: ajustes.medios.filter(x => x.id !== a.id) }); enviarMedios(); return {};
+    }
+    case 'cortinilla': {
+      const m = ajustes.medios.find(x => x.cortinilla);
+      if (!m) throw new Error('Primero marca una foto o un video como cortinilla (botón ⋯ en Fotos y videos).');
+      if (!obs.estado.conectado) throw new Error('OBS no está conectado.');
+      if (!obs.estado.previa || obs.estado.previa === obs.estado.programa) throw new Error('Primero prepara en Próxima lo que quieres poner al aire.');
+      if (cortinilla) return {};
+      const token = crypto.randomBytes(6).toString('hex');
+      cortinilla = { token, reserva: setTimeout(() => cortarCortinilla(token), m.tipo === 'video' ? 7000 : 1000) };
+      enviar('cortinilla', { token, archivo: m.archivo, tipo: m.tipo });
+      return {};
+    }
+    case 'cortinillaCorte': cortarCortinilla(String(a.token || '')); return {};
     // ---- banners ----
     case 'bannerMostrar':
       graficos.bannerVisible = graficos.bannerVisible === a.id ? null : (graficos.banners.some(b => b.id === a.id) ? a.id : null);
@@ -127,7 +168,7 @@ async function accion(a) {
 // ---------- archivos ----------
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif',
-  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mkv': 'video/x-matroska', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 const LOGO_OK = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.mp4', '.webm', '.mov'];
 
 function servirArchivo(res, arch, req) {
@@ -150,6 +191,17 @@ function leerCuerpo(req, max) {
     req.on('data', c => { n += c.length; if (n > max) { mal(new Error('El archivo es muy grande.')); req.destroy(); } else partes.push(c); });
     req.on('end', () => ok(Buffer.concat(partes)));
     req.on('error', mal);
+  });
+}
+// guarda un archivo subido directo al disco (los videos pueden ser grandes)
+function guardarSubida(req, destino, max) {
+  return new Promise((ok, mal) => {
+    let n = 0;
+    const f = fs.createWriteStream(destino);
+    req.on('data', c => { n += c.length; if (n > max) { req.destroy(); f.destroy(); mal(new Error('El archivo es muy grande.')); } });
+    req.on('error', mal); f.on('error', mal);
+    f.on('finish', () => ok(n));
+    req.pipe(f);
   });
 }
 const json = (res, cod, obj) => { res.writeHead(cod, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(obj)); };
@@ -183,6 +235,25 @@ const servidor = http.createServer(async (req, res) => {
       guardarGraficos(); enviar('graficos', graficos);
       return json(res, 200, { ok: true, archivo });
     }
+    if (ruta === '/api/medio' && req.method === 'POST') {
+      const original = decodeURIComponent(String(req.headers['x-nombre'] || 'archivo'));
+      const ext = path.extname(original).toLowerCase();
+      const tipo = ['.mp4', '.webm', '.mov', '.mkv'].includes(ext) ? 'video' : ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext) ? 'imagen' : null;
+      if (!tipo) return json(res, 400, { error: 'Usa una foto (PNG, JPG, WebP, GIF) o un video (MP4, WebM, MOV, MKV).' });
+      if (!obs.estado.conectado) return json(res, 400, { error: 'OBS no está conectado.' });
+      const archivo = Date.now().toString(36) + '-' + path.basename(original).replace(/[^\w.\-]+/g, '_').slice(-60);
+      const destino = path.join(MEDIOS, archivo);
+      try { await guardarSubida(req, destino, 4 * 1024 * 1024 * 1024); }
+      catch (e) { try { fs.unlinkSync(destino); } catch {} return json(res, 400, { error: e.message }); }
+      const nombre = limpio(path.basename(original, ext).replace(/[_-]+/g, ' '), 40) || (tipo === 'video' ? 'Video' : 'Foto');
+      try {
+        const { escena, fuente } = await obs.agregarMedio({ nombre, ruta: destino, tipo, bucle: false });
+        const m = { id: 'm' + crypto.randomBytes(4).toString('hex'), nombre: escena, archivo, tipo, escena, fuente, bucle: false, volver: false, cortinilla: false };
+        guardarAjustes({ medios: ajustes.medios.concat(m) }); enviarMedios();
+        return json(res, 200, { ok: true, medio: m });
+      } catch (e) { try { fs.unlinkSync(destino); } catch {} return json(res, 400, { error: e.message || String(e) }); }
+    }
+    if (ruta.startsWith('/medios/')) return servirArchivo(res, path.join(MEDIOS, path.basename(ruta)), req);
     if (ruta === '/api/logos') return json(res, 200, { logos: fs.readdirSync(LOGOS).filter(f => LOGO_OK.includes(path.extname(f).toLowerCase())) });
     if (ruta.startsWith('/logos/')) return servirArchivo(res, path.join(LOGOS, path.basename(ruta)), req);
     if (ruta === '/api/captura') {

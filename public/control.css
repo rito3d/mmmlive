@@ -86,6 +86,21 @@ header.barra { flex: none; display: flex; align-items: center; gap: 14px; flex-w
 .agregar button { height: 38px; border-radius: 19px; font-size: 12px; }
 .vacio { padding: 14px; text-align: center; color: var(--tenue); font-size: 13px; }
 
+/* fotos y videos */
+.medios { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.medio { position: relative; }
+.medio > button.toca { width: 100%; padding: 0; border: 2px solid transparent; border-radius: 12px; overflow: hidden; background: #0a1416; aspect-ratio: 16/9; display: block; box-shadow: 0 6px 14px rgba(30,60,70,.18); position: relative; color: #fff; }
+.medio > button.toca img, .medio > button.toca video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.medio.prox > button.toca { border-color: var(--acento2); } .medio.aire > button.toca { border-color: var(--aire); }
+.medio .etq { position: absolute; left: 5px; bottom: 5px; right: 30px; font-size: 11px; font-weight: 600; background: rgba(10,20,22,.6); padding: 1px 6px; border-radius: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.medio .tipo { position: absolute; left: 5px; top: 5px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.88); color: var(--tinta); }
+.medio .tipo.cort { background: var(--g-morado); color: #fff; }
+.medio .mas { position: absolute; right: 4px; bottom: 4px; width: 26px; height: 26px; padding: 0; border-radius: 8px; border: 0; background: rgba(255,255,255,.9); color: var(--tinta); font-weight: 700; line-height: 1; }
+.cortina { background: var(--g-morado); color: #fff; border: 0; box-shadow: 0 8px 18px rgba(124,92,240,.3); }
+#dlgMedio .logo-vista img, #dlgMedio .logo-vista video { max-height: 140px; max-width: 100%; }
+body:not(.es-video) .solo-video { display: none; }
+#dlgMedio.video .solo-video { display: flex; }
+
 /* monitores */
 .monitores { display: grid; grid-template-columns: minmax(0,2fr) minmax(0,3fr); gap: 14px; align-items: end; }
 .mon-cab { display: flex; justify-content: space-between; margin: 0 4px 6px; font-size: 13px; }

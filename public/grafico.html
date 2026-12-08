@@ -97,6 +97,18 @@
   @keyframes cintaEntra { to { transform: none; } }
   @keyframes cintaSale { to { transform: translateX(-130%); } }
 
+  /* ---------- Cortinilla: tapa la pantalla, se corta a la mitad y se descubre ---------- */
+  #cortinilla { position: absolute; inset: 0; display: none; z-index: 10; overflow: hidden; }
+  #cortinilla.ver { display: block; }
+  #cortinilla video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #cortinilla .foto { position: absolute; inset: 0; background: center/cover no-repeat; transform: translateX(105%); box-shadow: -4vh 0 8vh rgba(0,0,0,.45); }
+  #cortinilla .foto::after { content: ''; position: absolute; top: 0; bottom: 0; width: 30%; left: -40%;
+    background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.55), rgba(255,255,255,0)); transform: skewX(-18deg); }
+  #cortinilla.ver .foto { animation: cortina 1.5s cubic-bezier(.65,0,.35,1) forwards; }
+  #cortinilla.ver .foto::after { animation: luzCortina 1.5s ease-in-out forwards; }
+  @keyframes cortina { 0% { transform: translateX(105%); } 42%, 58% { transform: none; } 100% { transform: translateX(-105%); } }
+  @keyframes luzCortina { 0%, 30% { left: -40%; } 70%, 100% { left: 130%; } }
+
   /* ---------- Logo mosca ---------- */
   #logo { position: absolute; display: none; transition: opacity .5s ease; }
   #logo img, #logo video { display: block; width: 100%; height: auto; }
@@ -109,6 +121,7 @@
 <body>
 <div id="banner"></div>
 <div id="logo"></div>
+<div id="cortinilla"></div>
 <script>
 {
   const $ = id => document.getElementById(id);
@@ -173,10 +186,39 @@
   }
 
   const pintar = g => { pintarBanner(g); pintarLogo(g.logo); };
+
+  // ---------- cortinilla ----------
+  function avisarCorte(token) {
+    fetch('/api/accion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipo: 'cortinillaCorte', token }) }).catch(() => {});
+  }
+  function cortinilla({ token, archivo, tipo }) {
+    const el = $('cortinilla');
+    el.className = ''; el.textContent = '';
+    const src = '/medios/' + encodeURIComponent(archivo);
+    let avisado = false;
+    const corte = () => { if (!avisado) { avisado = true; avisarCorte(token); } };
+    const fin = () => { el.className = ''; el.textContent = ''; };
+    if (tipo === 'video') {
+      const v = document.createElement('video');
+      v.src = src; v.muted = true; v.playsInline = true;
+      v.ontimeupdate = () => { if (v.duration && v.currentTime >= v.duration * .5) corte(); };
+      v.onended = fin; v.onerror = () => { corte(); fin(); };
+      el.appendChild(v); el.className = 'ver';
+      v.play().catch(() => { corte(); fin(); });
+      setTimeout(fin, 15000);
+    } else {
+      const f = document.createElement('div');
+      f.className = 'foto'; f.style.backgroundImage = `url("${src}")`;
+      el.appendChild(f); void el.offsetWidth; el.className = 'ver';
+      setTimeout(corte, 720);      // la foto tapa toda la pantalla entre 42% y 58% de 1,5 s
+      setTimeout(fin, 1550);
+    }
+  }
   function conectar() {
     const es = new EventSource('/api/eventos');
     es.addEventListener('todo', e => pintar(JSON.parse(e.data).graficos));
     es.addEventListener('graficos', e => pintar(JSON.parse(e.data)));
+    es.addEventListener('cortinilla', e => cortinilla(JSON.parse(e.data)));
     es.onerror = () => { es.close(); setTimeout(conectar, 2000); };
   }
   conectar();
