@@ -136,11 +136,12 @@
       cargarCaptura($('monPrevia').querySelector('img'), E.obs.previa, 480),
       cargarCaptura($('monAire').querySelector('img'), E.obs.programa, 640)
     ]);
-    setTimeout(bucleMonitores, 500);
+    // ~12 imágenes por segundo: se ve casi como video (si OBS está desconectado, espera más)
+    setTimeout(bucleMonitores, E.obs.conectado ? 40 : 1000);
   }
   async function bucleMultivista() {
     if (!document.hidden) for (const b of document.querySelectorAll('#multivista .mini')) await cargarCaptura(b.querySelector('img'), b.dataset.escena, 240);
-    setTimeout(bucleMultivista, 2500);
+    setTimeout(bucleMultivista, 1000);
   }
 
   // ---------- eventos del servidor ----------

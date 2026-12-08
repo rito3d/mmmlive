@@ -204,7 +204,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes }) {
   async function captura(escena, ancho) {
     exige();
     const w = Math.max(160, Math.min(960, +ancho || 480));
-    const r = await obs.call('GetSourceScreenshot', { sourceName: escena, imageFormat: 'jpg', imageWidth: w, imageCompressionQuality: 70 });
+    const r = await obs.call('GetSourceScreenshot', { sourceName: escena, imageFormat: 'jpg', imageWidth: w, imageCompressionQuality: 60 });
     return Buffer.from(String(r.imageData).replace(/^data:image\/\w+;base64,/, ''), 'base64');
   }
 
