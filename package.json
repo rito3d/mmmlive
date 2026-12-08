@@ -1,0 +1,49 @@
+{
+  "name": "mmmlive",
+  "productName": "MMMlive",
+  "version": "0.1.0",
+  "description": "MMMlive - Transmisión en vivo de la iglesia (control de OBS)",
+  "author": "Iglesia MMM",
+  "main": "programa.js",
+  "repository": "https://github.com/rito3d/mmmlive",
+  "scripts": {
+    "programa": "electron .",
+    "servidor": "node server.js",
+    "prueba": "node prueba/obs-falso.js",
+    "exe": "electron-builder --win --x64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.6.2",
+    "obs-websocket-js": "^5.0.6"
+  },
+  "devDependencies": {
+    "electron": "39.8.10",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "org.iglesiammm.mmmlive",
+    "productName": "MMMlive",
+    "copyright": "© 2026 Iglesia MMM",
+    "asar": false,
+    "directories": { "output": "dist" },
+    "files": ["programa.js", "server.js", "obs.js", "public/**", "icono.png", "icono.ico", "package.json"],
+    "win": {
+      "icon": "icono.ico",
+      "target": [{ "target": "nsis", "arch": ["x64"] }]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "MMMlive",
+      "installerIcon": "icono.ico",
+      "uninstallerIcon": "icono.ico",
+      "artifactName": "MMMlive-Setup-${version}.exe",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "publish": [{ "provider": "github", "owner": "rito3d", "repo": "mmmlive", "releaseType": "release" }]
+  }
+}

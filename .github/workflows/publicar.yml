@@ -1,0 +1,39 @@
+# Arma el instalador de MMMlive en una PC con Windows de GitHub y lo publica en "Releases".
+# Se ejecuta cuando cambia la versión en package.json (rama main) o a mano desde la pestaña Actions.
+# Las PC con MMMlive ven la nueva versión en Releases y se actualizan solas.
+name: Publicar MMMlive
+
+on:
+  push:
+    branches: [main]
+    paths: ['package.json', '.github/workflows/publicar.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Revisar el código (si hay un error, no se publica nada)
+        run: node --check server.js && node --check obs.js && node --check programa.js && node --check public/control.js
+      - name: Armar el instalador
+        run: npx electron-builder --win --x64 --publish never
+      - name: Publicar en Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V="$(node -p "require('./package.json').version")"
+          if gh release view "v$V" >/dev/null 2>&1; then
+            gh release upload "v$V" dist/latest.yml "dist/MMMlive-Setup-$V.exe" "dist/MMMlive-Setup-$V.exe.blockmap" --clobber
+          else
+            gh release create "v$V" dist/latest.yml "dist/MMMlive-Setup-$V.exe" "dist/MMMlive-Setup-$V.exe.blockmap" \
+              --title "$V" --notes "MMMlive $V" --target "${{ github.sha }}" --latest
+          fi

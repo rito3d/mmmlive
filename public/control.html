@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MMMlive</title>
+<link rel="stylesheet" href="/fuentes/fuentes.css">
+<link rel="stylesheet" href="/control.css">
+</head>
+<body>
+<div class="luz calida" aria-hidden="true"></div>
+<div class="luz sombra" aria-hidden="true"></div>
+
+<div class="marco">
+  <nav class="lado" aria-label="Secciones">
+    <span class="marca">MMM</span>
+    <button class="activo" aria-current="page">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5a14 14 0 0 1 20 0M5.5 12a9 9 0 0 1 13 0M9 15.5a4 4 0 0 1 6 0M12 19h.01"/></svg>En vivo
+    </button>
+    <span class="espacio"></span>
+    <button id="navAyuda">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>Ayuda
+    </button>
+    <button id="navAjustes">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12h2M3 12h2M12 3v2M12 19v2M17 7l1.5-1.5M5.5 18.5 7 17M17 17l1.5 1.5M5.5 5.5 7 7"/></svg>Ajustes
+    </button>
+  </nav>
+
+  <div class="cuerpo">
+    <header class="barra">
+      <div class="titulo"><span id="fecha"></span><h1>Transmisión en vivo</h1></div>
+      <div class="estado-obs" id="estadoObs" role="status"><i></i><span>Conectando con OBS…</span></div>
+      <span class="relleno"></span>
+      <button class="b pildora" id="btnGrabar"><i></i><span>Grabar</span></button>
+      <button class="pildora" id="btnVivo">Empezar transmisión</button>
+    </header>
+
+    <div class="grilla">
+      <!-- Izquierda: cámaras -->
+      <div class="col">
+        <section class="c">
+          <div class="cab"><h2>Cámaras</h2><span class="nota" style="margin:0">Clic: preparar</span></div>
+          <div id="listaCamaras"><div class="vacio">Esperando a OBS…</div></div>
+          <div class="agregar">
+            <button class="negro" data-clase="ndi">+ NDI</button>
+            <button class="negro" data-clase="celular">+ Celular</button>
+            <button class="negro" data-clase="hdmi">+ HDMI</button>
+          </div>
+        </section>
+        <section class="c">
+          <div class="cab"><h2>Celulares conectados por SRT</h2></div>
+          <div id="listaSrt" class="nota" style="margin:0">Agrega un celular con «+ Celular» y aquí verás la dirección que debes poner en la app.</div>
+        </section>
+      </div>
+
+      <!-- Centro: próxima, al aire, transiciones, banners -->
+      <div class="col">
+        <div class="monitores">
+          <div>
+            <div class="mon-cab"><b style="color:var(--acento)">Próxima</b><span id="nomPrevia"></span></div>
+            <div class="pantalla" id="monPrevia"><img alt="" hidden><div class="sin">Elige una cámara para prepararla</div></div>
+          </div>
+          <div>
+            <div class="mon-cab"><b style="color:var(--rojo)">Al aire</b><span id="nomAire"></span></div>
+            <div class="pantalla" id="monAire"><img alt="" hidden><div class="sin">Sin imagen</div></div>
+          </div>
+        </div>
+
+        <div class="c transiciones" role="group" aria-label="Pasar la próxima al aire">
+          <button class="pildora negro" data-trans="corte" title="Tecla Enter">Cortar</button>
+          <button class="b pildora" data-trans="fundido" title="Tecla Espacio">Fundido</button>
+          <button class="b pildora" data-trans="barrido">Barrido</button>
+          <button class="b pildora" data-trans="pagina">Página</button>
+          <div class="duracion" role="group" aria-label="Duración">Duración
+            <button class="b" data-dur="500">0,5 s</button><button class="b" data-dur="1000">1 s</button><button class="b" data-dur="2000">2 s</button>
+          </div>
+        </div>
+
+        <section class="c">
+          <div class="cab"><h2>Toca una cámara para prepararla</h2><span class="nota" style="margin:0">Teclas 1 a 9</span></div>
+          <div class="multivista" id="multivista"></div>
+        </section>
+
+        <section class="c">
+          <div class="cab"><h2>Banners de nombre y cargo</h2><button class="enlace" id="btnNuevoBanner">+ Nuevo banner</button></div>
+          <div class="banners" id="banners"></div>
+        </section>
+      </div>
+
+      <!-- Derecha: transmisión y logo -->
+      <div class="col">
+        <section class="c">
+          <div class="cab"><h2>Transmisión</h2></div>
+          <div class="stats">
+            <div class="b stat"><span class="t"><i style="background:var(--g-rosa)"></i>Estado</span><strong id="statVivo">Apagada</strong></div>
+            <div class="b stat"><span class="t"><i style="background:var(--g-morado)"></i>Tiempo</span><strong id="statTiempo">0:00:00</strong></div>
+            <div class="b stat"><span class="t"><i style="background:var(--g-naranja)"></i>Grabación</span><strong id="statGrabar">No</strong></div>
+            <div class="b stat"><span class="t"><i style="background:var(--g-verde)"></i>Cámaras</span><strong id="statCamaras">0</strong></div>
+          </div>
+          <p class="nota">La clave de YouTube o Facebook se pone en OBS: Ajustes → Emisión.</p>
+        </section>
+
+        <section class="c">
+          <div class="cab"><h2>Logo mosca</h2><button class="interruptor" id="logoOn" aria-pressed="false" aria-label="Mostrar logo mosca"></button></div>
+          <div class="logo-vista" id="logoVista"><span class="nota" style="margin:0">Sin logo todavía</span></div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="b pildora" id="btnSubirLogo" style="flex:1;height:40px">Subir imagen o video</button>
+            <input type="file" id="archivoLogo" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,video/mp4,video/webm,video/quicktime" hidden>
+          </div>
+          <div class="esquinas" role="group" aria-label="Esquina del logo">
+            <span>Esquina</span>
+            <button class="b" data-esq="arriba-izquierda" aria-label="Arriba a la izquierda">↖</button>
+            <button class="b" data-esq="arriba-derecha" aria-label="Arriba a la derecha">↗</button>
+            <button class="b" data-esq="abajo-izquierda" aria-label="Abajo a la izquierda">↙</button>
+            <button class="b" data-esq="abajo-derecha" aria-label="Abajo a la derecha">↘</button>
+          </div>
+          <label class="deslizador">Opacidad <input type="range" id="logoOpac" min="10" max="100" step="5"><output id="logoOpacV"></output></label>
+          <label class="deslizador">Tamaño <input type="range" id="logoTam" min="3" max="30" step="1"><output id="logoTamV"></output></label>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ventanas -->
+<dialog id="dlgCamara">
+  <h3 id="dlgCamTitulo">Nueva cámara</h3>
+  <label for="camNombre">Nombre</label>
+  <input type="text" id="camNombre" maxlength="40" placeholder="Por ejemplo: Púlpito">
+  <div class="botones"><button class="b pildora" data-cerrar>Cancelar</button><button class="pildora negro" id="camCrear">Agregar</button></div>
+</dialog>
+
+<dialog id="dlgListo">
+  <h3 id="listoTitulo">Cámara agregada</h3>
+  <div id="listoCuerpo"></div>
+  <div class="botones"><button class="pildora negro" data-cerrar>Listo</button></div>
+</dialog>
+
+<dialog id="dlgBanner">
+  <h3 id="banTitulo">Nuevo banner</h3>
+  <label for="banNombre">Nombre</label><input type="text" id="banNombre" maxlength="80" placeholder="Por ejemplo: Pastor Juan">
+  <label for="banCargo">Cargo o texto de abajo</label><input type="text" id="banCargo" maxlength="80" placeholder="Por ejemplo: Pastor principal">
+  <div class="botones"><button class="b pildora" id="banBorrar" style="margin-right:auto">Borrar</button><button class="b pildora" data-cerrar>Cancelar</button><button class="pildora negro" id="banGuardar">Guardar</button></div>
+</dialog>
+
+<dialog id="dlgAjustes">
+  <h3>Conexión con OBS</h3>
+  <p class="nota" style="margin:0">En OBS: Herramientas → Ajustes del servidor WebSocket. Activa el servidor y copia aquí el puerto y la contraseña.</p>
+  <label for="ajUrl">Dirección</label><input type="text" id="ajUrl" placeholder="ws://127.0.0.1:4455">
+  <label for="ajClave">Contraseña del servidor WebSocket</label><input type="password" id="ajClave" placeholder="Déjala vacía si no cambia">
+  <div class="botones"><button class="b pildora" data-cerrar>Cancelar</button><button class="pildora negro" id="ajGuardar">Conectar</button></div>
+</dialog>
+
+<dialog id="dlgAyuda">
+  <h3>Cómo se usa MMMlive</h3>
+  <ol class="pasos">
+    <li>Abre <b>OBS</b> y activa su servidor WebSocket (Herramientas → Ajustes del servidor WebSocket). Pon la contraseña en <b>Ajustes</b> de MMMlive.</li>
+    <li>Agrega cámaras con <b>+ Celular</b>, <b>+ HDMI</b> o <b>+ NDI</b>. Cada cámara es una escena de OBS.</li>
+    <li>Toca una cámara para dejarla en <b>Próxima</b> y pásala <b>al aire</b> con Cortar, Fundido, Barrido o Página.</li>
+    <li>Barrido y Página usan las transiciones «Barrido luma» y «Barrer» de OBS: agrégalas una vez en OBS (Transiciones de escena → +).</li>
+    <li>La clave de YouTube o Facebook se pone en OBS (Ajustes → Emisión). Después usa <b>Empezar transmisión</b>.</li>
+  </ol>
+  <p class="nota">Teclas: 1–9 prepara una cámara · Enter corta · Espacio funde.</p>
+  <p class="nota" id="ayudaTableta"></p>
+  <div class="botones"><button class="pildora negro" data-cerrar>Entendido</button></div>
+</dialog>
+
+<div id="aviso" role="status" aria-live="polite"></div>
+<script src="/control.js"></script>
+</body>
+</html>

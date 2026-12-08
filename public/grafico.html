@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>MMMlive · Gráficos</title>
+<!-- Esta página la muestra OBS encima de las cámaras (fuente de navegador, fondo transparente). -->
+<link rel="stylesheet" href="/fuentes/fuentes.css">
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+  body { font-family: 'Work Sans', 'Segoe UI', sans-serif; color: #fff; }
+
+  /* ---------- Banner de nombre y cargo (como el rótulo del cantante de MMM LED) ---------- */
+  #banner { position: absolute; left: 5vw; bottom: 9vh; display: flex; align-items: stretch; visibility: hidden; }
+  #banner .barra { width: .55vh; border-radius: .3vh; background: linear-gradient(180deg, #ffe08a, #f5b041); box-shadow: 0 0 1.4vh rgba(245,176,65,.7); transform: scaleY(0); transform-origin: bottom; }
+  #banner .panel { padding: 1.4vh 3.2vh 1.4vh 2.2vh; border-radius: 0 1.6vh 1.6vh 0; background: rgba(10,20,22,.66); backdrop-filter: blur(1.4vh);
+    clip-path: inset(0 100% 0 0); box-shadow: 0 1.5vh 4vh rgba(0,0,0,.35); }
+  #banner .nombre { font-family: Outfit, sans-serif; font-weight: 600; font-size: 4.2vh; line-height: 1.15; letter-spacing: -.01em; opacity: 0; transform: translateX(-2vh); }
+  #banner .cargo { font-size: 2.5vh; color: #ffe08a; margin-top: .3vh; opacity: 0; transform: translateX(-2vh); }
+  #banner.entra { visibility: visible; }
+  #banner.entra .barra { animation: barraCrece .45s cubic-bezier(.23,1,.32,1) forwards; }
+  #banner.entra .panel { animation: panelAbre .6s .12s cubic-bezier(.23,1,.32,1) forwards; }
+  #banner.entra .nombre { animation: textoEntra .5s .32s cubic-bezier(.23,1,.32,1) forwards; }
+  #banner.entra .cargo { animation: textoEntra .5s .44s cubic-bezier(.23,1,.32,1) forwards; }
+  #banner.sale { visibility: visible; animation: sale .4s cubic-bezier(.4,0,1,1) forwards; }
+  #banner.sale .barra { transform: none; } #banner.sale .panel { clip-path: inset(0 0 0 0); }
+  #banner.sale .nombre, #banner.sale .cargo { opacity: 1; transform: none; }
+  @keyframes barraCrece { to { transform: none; } }
+  @keyframes panelAbre { to { clip-path: inset(0 0 0 0); } }
+  @keyframes textoEntra { to { opacity: 1; transform: none; } }
+  @keyframes sale { to { opacity: 0; transform: translateX(-3vh); } }
+
+  /* ---------- Logo mosca ---------- */
+  #logo { position: absolute; display: none; transition: opacity .5s ease; }
+  #logo img, #logo video { display: block; width: 100%; height: auto; }
+  #logo.entra { animation: logoEntra .55s cubic-bezier(.23,1,.32,1) both; }
+  @keyframes logoEntra { from { opacity: 0; transform: scale(.6); } }
+  #logo.arriba-izquierda { top: 4vh; left: 3vw; } #logo.arriba-derecha { top: 4vh; right: 3vw; }
+  #logo.abajo-izquierda { bottom: 4vh; left: 3vw; } #logo.abajo-derecha { bottom: 4vh; right: 3vw; }
+</style>
+</head>
+<body>
+<div id="banner"><span class="barra"></span><div class="panel"><div class="nombre"></div><div class="cargo"></div></div></div>
+<div id="logo"></div>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  let bannerActual = null, logoActual = '', logoVisible = false, saliendo = null;
+
+  function pintarBanner(g) {
+    const b = g.bannerVisible && g.banners.find(x => x.id === g.bannerVisible);
+    const clave = b ? b.id + '|' + b.nombre + '|' + b.cargo : null;
+    if (clave === bannerActual) return;
+    const el = $('banner');
+    const mostrar = () => {
+      if (!b) return;
+      el.querySelector('.nombre').textContent = b.nombre;
+      el.querySelector('.cargo').textContent = b.cargo || '';
+      el.querySelector('.cargo').style.display = b.cargo ? '' : 'none';
+      el.className = ''; void el.offsetWidth; el.className = 'entra';
+    };
+    clearTimeout(saliendo);
+    if (bannerActual && el.className === 'entra') {   // primero sale el que estaba
+      el.className = 'sale';
+      saliendo = setTimeout(() => { el.className = ''; mostrar(); }, 420);
+    } else mostrar();
+    bannerActual = clave;
+  }
+
+  function pintarLogo(l) {
+    const el = $('logo');
+    el.className = l.esquina + (l.visible && !logoVisible ? ' entra' : '');
+    el.style.width = l.tamano + 'vw';
+    el.style.opacity = l.opacidad / 100;
+    el.style.display = l.visible && l.archivo ? 'block' : 'none';
+    if (l.archivo !== logoActual) {
+      logoActual = l.archivo; el.textContent = '';
+      if (l.archivo) {
+        const esVideo = /\.(mp4|webm|mov)$/i.test(l.archivo);
+        const m = document.createElement(esVideo ? 'video' : 'img');
+        m.src = '/logos/' + encodeURIComponent(l.archivo);
+        if (esVideo) { m.autoplay = true; m.loop = true; m.muted = true; m.playsInline = true; }
+        el.appendChild(m);
+      }
+    }
+    logoVisible = l.visible && !!l.archivo;
+  }
+
+  function pintar(g) { pintarBanner(g); pintarLogo(g.logo); }
+
+  function conectar() {
+    const es = new EventSource('/api/eventos');
+    es.addEventListener('todo', e => pintar(JSON.parse(e.data).graficos));
+    es.addEventListener('graficos', e => pintar(JSON.parse(e.data)));
+    es.onerror = () => { es.close(); setTimeout(conectar, 2000); };
+  }
+  conectar();
+}
+</script>
+</body>
+</html>

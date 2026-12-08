@@ -1,0 +1,278 @@
+// MMMlive — Control (PC y tableta)
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const BADGES = ['var(--g-naranja)', 'var(--g-morado)', 'var(--g-rosa)', 'var(--g-verde)'];
+  let E = { obs: { conectado: false, escenas: [] }, graficos: { banners: [], logo: {} }, ajustes: {}, red: { ips: [], puerto: 3300 } };
+
+  // ---------- avisos ----------
+  function aviso(msg, error) {
+    const a = $('aviso'); a.textContent = msg; a.className = 'ver' + (error ? ' error' : '');
+    clearTimeout(a._t); a._t = setTimeout(() => a.className = '', error ? 5000 : 2800);
+  }
+  async function accion(datos) {
+    try {
+      const r = await fetch('/api/accion', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'No se pudo hacer.');
+      if (j.aviso) aviso(j.aviso);
+      return j;
+    } catch (e) { aviso(e.message, true); throw e; }
+  }
+
+  // ---------- fecha ----------
+  $('fecha').textContent = new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, c => c.toUpperCase());
+
+  // ---------- pintar ----------
+  function infoCamara(c) {
+    if (c.tipo === 'celular') return `Celular por SRT, puerto ${c.puerto}`;
+    if (c.tipo === 'hdmi') return 'HDMI con capturadora';
+    if (c.tipo === 'ndi') return 'Cámara por NDI';
+    return 'Escena de OBS';
+  }
+  function pintar() {
+    const o = E.obs;
+    const eo = $('estadoObs');
+    eo.className = 'estado-obs' + (o.conectado ? ' ok' : '');
+    eo.querySelector('span').textContent = o.conectado ? 'OBS conectado' : (o.error || 'Conectando con OBS…');
+    eo.title = o.conectado ? '' : (o.error || '');
+
+    const vivo = $('btnVivo');
+    vivo.classList.toggle('on', !!o.vivo);
+    vivo.textContent = o.vivo ? `● En vivo ${(o.tiempo || '').slice(0, 8)}` : 'Empezar transmisión';
+    vivo.disabled = !o.conectado;
+    const gr = $('btnGrabar'); gr.classList.toggle('on', !!o.grabando); gr.disabled = !o.conectado;
+    gr.querySelector('span').textContent = o.grabando ? 'Grabando' : 'Grabar';
+    document.querySelectorAll('[data-trans], .agregar button').forEach(b => b.disabled = !o.conectado);
+
+    // cámaras
+    const lista = $('listaCamaras');
+    if (!o.conectado) lista.innerHTML = `<div class="vacio">${esc(o.error || 'Esperando a OBS…')}</div>`;
+    else if (!o.escenas.length) lista.innerHTML = '<div class="vacio">Todavía no hay cámaras. Agrega una abajo.</div>';
+    else lista.innerHTML = o.escenas.map((c, i) => {
+      const cls = c.nombre === o.programa ? 'aire' : c.nombre === o.previa ? 'prox' : '';
+      const est = cls === 'aire' ? 'Al aire' : cls === 'prox' ? 'Próxima' : '';
+      return `<div style="display:flex;gap:6px;align-items:center">
+        <button class="b camara ${cls}" data-escena="${esc(c.nombre)}" style="margin-bottom:8px">
+          <span class="ic" style="background:${BADGES[i % 4]}">${i + 1}</span>
+          <span class="txt"><b>${esc(c.nombre)}</b><small>${esc(infoCamara(c))}</small></span>
+          <span class="est">${est}</span>
+        </button>
+        ${c.tipo ? `<button class="enlace" data-quitar="${esc(c.nombre)}" aria-label="Quitar ${esc(c.nombre)}" title="Quitar" style="margin-bottom:8px;font-size:16px;color:var(--tenue)">×</button>` : ''}
+      </div>`;
+    }).join('');
+    $('statCamaras').textContent = o.escenas.length;
+
+    // celulares SRT
+    const srt = o.escenas.filter(c => c.tipo === 'celular');
+    const ip = (E.red.ips || [])[0] || 'IP-de-esta-PC';
+    $('listaSrt').innerHTML = srt.length ? srt.map(c => `<div style="margin-bottom:8px"><b style="color:var(--tinta)">${esc(c.nombre)}</b><div class="codigo" style="font-size:13px;padding:6px 10px">srt://${esc(ip)}:${c.puerto}</div></div>`).join('')
+      : 'Agrega un celular con «+ Celular» y aquí verás la dirección que debes poner en la app (Moblin o Larix).';
+
+    // monitores
+    $('nomPrevia').textContent = o.previa || '';
+    $('nomAire').textContent = o.programa || '';
+
+    // multivista
+    const mv = $('multivista');
+    const claves = o.escenas.map(c => c.nombre).join('\n');
+    if (mv.dataset.claves !== claves) {
+      mv.dataset.claves = claves;
+      mv.innerHTML = o.escenas.map((c, i) => `<button class="mini" data-escena="${esc(c.nombre)}"><img alt="" hidden>${i < 9 ? `<kbd>${i + 1}</kbd>` : ''}<span>${esc(c.nombre)}</span></button>`).join('');
+    }
+    mv.querySelectorAll('.mini').forEach(b => { b.classList.toggle('aire', b.dataset.escena === o.programa); b.classList.toggle('prox', b.dataset.escena === o.previa); });
+
+    // transmisión
+    $('statVivo').textContent = o.vivo ? 'En vivo' : 'Apagada';
+    $('statVivo').style.color = o.vivo ? 'var(--rojo)' : '';
+    $('statTiempo').textContent = (o.tiempo || '0:00:00').slice(0, 8);
+    $('statGrabar').textContent = o.grabando ? 'Sí' : 'No';
+
+    // duración
+    document.querySelectorAll('[data-dur]').forEach(b => b.classList.toggle('sel', +b.dataset.dur === +(E.ajustes.duracion || 1000)));
+    pintarGraficos();
+  }
+
+  function pintarGraficos() {
+    const g = E.graficos;
+    $('banners').innerHTML = g.banners.map(b => `<div class="b banner ${g.bannerVisible === b.id ? 'on' : ''}">
+        <div class="muestra"><i></i><div><b>${esc(b.nombre)}</b>${b.cargo ? `<small>${esc(b.cargo)}</small>` : ''}</div></div>
+        <div class="fila"><button class="mostrar" data-banner="${esc(b.id)}">${g.bannerVisible === b.id ? 'Quitar de la pantalla' : 'Mostrar'}</button>
+        <button class="b editar" data-editar="${esc(b.id)}" aria-label="Editar banner">✎</button></div>
+      </div>`).join('') || '<div class="vacio">Sin banners. Crea uno con «+ Nuevo banner».</div>';
+    const l = g.logo || {};
+    $('logoOn').setAttribute('aria-pressed', l.visible ? 'true' : 'false');
+    document.querySelectorAll('[data-esq]').forEach(b => b.classList.toggle('sel', b.dataset.esq === l.esquina));
+    if (document.activeElement !== $('logoOpac')) $('logoOpac').value = l.opacidad || 85;
+    if (document.activeElement !== $('logoTam')) $('logoTam').value = l.tamano || 9;
+    $('logoOpacV').textContent = (l.opacidad || 85) + '%';
+    $('logoTamV').textContent = (l.tamano || 9) + '%';
+    const vista = $('logoVista');
+    if (vista.dataset.archivo !== (l.archivo || '')) {
+      vista.dataset.archivo = l.archivo || '';
+      vista.textContent = '';
+      if (l.archivo) {
+        const video = /\.(mp4|webm|mov)$/i.test(l.archivo);
+        const m = document.createElement(video ? 'video' : 'img');
+        m.src = '/logos/' + encodeURIComponent(l.archivo);
+        if (video) { m.muted = true; m.loop = true; m.autoplay = true; m.playsInline = true; } else m.alt = 'Logo';
+        vista.appendChild(m);
+      } else vista.innerHTML = '<span class="nota" style="margin:0">Sin logo todavía</span>';
+    }
+  }
+
+  // ---------- imágenes en vivo de OBS ----------
+  function cargarCaptura(img, escena, ancho) {
+    return new Promise(ok => {
+      if (!escena || !E.obs.conectado) return ok();
+      const n = new Image();
+      n.onload = () => { img.src = n.src; img.hidden = false; const s = img.parentElement.querySelector('.sin'); if (s) s.hidden = true; ok(); };
+      n.onerror = () => ok();
+      n.src = `/api/captura?e=${encodeURIComponent(escena)}&w=${ancho}&t=${Date.now()}`;
+    });
+  }
+  async function bucleMonitores() {
+    if (!document.hidden) await Promise.all([
+      cargarCaptura($('monPrevia').querySelector('img'), E.obs.previa, 480),
+      cargarCaptura($('monAire').querySelector('img'), E.obs.programa, 640)
+    ]);
+    setTimeout(bucleMonitores, 500);
+  }
+  async function bucleMultivista() {
+    if (!document.hidden) for (const b of document.querySelectorAll('#multivista .mini')) await cargarCaptura(b.querySelector('img'), b.dataset.escena, 240);
+    setTimeout(bucleMultivista, 2500);
+  }
+
+  // ---------- eventos del servidor ----------
+  function conectar() {
+    const es = new EventSource('/api/eventos');
+    es.addEventListener('todo', e => { E = JSON.parse(e.data); pintar(); });
+    es.addEventListener('obs', e => { E.obs = JSON.parse(e.data); pintar(); });
+    es.addEventListener('graficos', e => { E.graficos = JSON.parse(e.data); pintarGraficos(); });
+    es.onerror = () => { es.close(); setTimeout(conectar, 2000); };
+  }
+
+  // ---------- clics ----------
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.matches('[data-cerrar]')) return t.closest('dialog').close();
+    if (t.dataset.escena) return accion({ tipo: 'previa', escena: t.dataset.escena }).catch(() => {});
+    if (t.dataset.trans) return accion({ tipo: 'transicion', transicion: t.dataset.trans }).catch(() => {});
+    if (t.dataset.dur) { E.ajustes.duracion = +t.dataset.dur; pintar(); return accion({ tipo: 'duracion', duracion: +t.dataset.dur }).catch(() => {}); }
+    if (t.dataset.quitar) {
+      if (confirm(`¿Quitar la cámara «${t.dataset.quitar}»? Se borra su escena de OBS.`)) accion({ tipo: 'quitarCamara', escena: t.dataset.quitar }).catch(() => {});
+      return;
+    }
+    if (t.dataset.clase) return abrirNuevaCamara(t.dataset.clase);
+    if (t.dataset.banner) return accion({ tipo: 'bannerMostrar', id: t.dataset.banner }).catch(() => {});
+    if (t.dataset.editar) return abrirBanner(t.dataset.editar);
+    if (t.dataset.esq) return accion({ tipo: 'logo', esquina: t.dataset.esq }).catch(() => {});
+  });
+
+  $('btnVivo').onclick = () => {
+    if (E.obs.vivo && !confirm('¿Terminar la transmisión en vivo?')) return;
+    accion({ tipo: 'vivo', encender: !E.obs.vivo }).catch(() => {});
+  };
+  $('btnGrabar').onclick = () => accion({ tipo: 'grabar', encender: !E.obs.grabando }).catch(() => {});
+
+  // ---------- nueva cámara ----------
+  let claseNueva = 'celular';
+  function abrirNuevaCamara(clase) {
+    claseNueva = clase;
+    $('dlgCamTitulo').textContent = { celular: 'Nuevo celular (SRT)', hdmi: 'Nueva cámara HDMI', ndi: 'Nueva cámara NDI' }[clase];
+    $('camNombre').value = '';
+    $('dlgCamara').showModal(); $('camNombre').focus();
+  }
+  $('camNombre').onkeydown = e => { if (e.key === 'Enter') $('camCrear').click(); };
+  $('camCrear').onclick = async () => {
+    const b = $('camCrear'); b.disabled = true;
+    try {
+      const r = await accion({ tipo: 'agregarCamara', clase: claseNueva, nombre: $('camNombre').value });
+      $('dlgCamara').close();
+      mostrarListo(r);
+    } catch {} finally { b.disabled = false; }
+  };
+  function mostrarListo(r) {
+    const ips = E.red.ips && E.red.ips.length ? E.red.ips : ['IP-de-esta-PC'];
+    let h = '';
+    if (r.puerto) {
+      h = `<p>En el celular, abre <b>Moblin</b> o <b>Larix</b> y crea una transmisión SRT con esta dirección:</p>
+        ${ips.map(ip => `<div class="codigo">srt://${esc(ip)}:${r.puerto}</div>`).join('')}
+        <p class="nota">Modo «Caller», latencia 300 ms. Si hay varias direcciones, usa la del mismo WiFi que el celular.</p>`;
+    } else if (r.lista) {
+      h = r.opciones.length
+        ? `<label for="aparato">¿Qué ${r.lista === 'ndi_source_name' ? 'cámara NDI' : 'capturadora'} es?</label>
+           <select id="aparato">${r.opciones.map(o => `<option value="${esc(o.valor)}">${esc(o.nombre)}</option>`).join('')}</select>`
+        : `<p>No se encontraron ${r.lista === 'ndi_source_name' ? 'cámaras NDI (¿está instalado DistroAV en OBS?)' : 'capturadoras conectadas'}. Puedes elegirla después en OBS.</p>`;
+    }
+    $('listoTitulo').textContent = `«${r.nombre}» agregada`;
+    $('listoCuerpo').innerHTML = h;
+    const sel = $('aparato');
+    if (sel) {
+      const elegir = () => accion({ tipo: 'elegirAparato', fuente: r.fuente, propiedad: r.lista, valor: sel.value }).catch(() => {});
+      sel.onchange = elegir; elegir();
+    }
+    $('dlgListo').showModal();
+  }
+
+  // ---------- banners ----------
+  let bannerEditando = null;
+  function abrirBanner(id) {
+    const b = E.graficos.banners.find(x => x.id === id);
+    bannerEditando = b ? b.id : null;
+    $('banTitulo').textContent = b ? 'Editar banner' : 'Nuevo banner';
+    $('banNombre').value = b ? b.nombre : ''; $('banCargo').value = b ? b.cargo : '';
+    $('banBorrar').hidden = !b;
+    $('dlgBanner').showModal(); $('banNombre').focus();
+  }
+  $('btnNuevoBanner').onclick = () => abrirBanner(null);
+  $('banGuardar').onclick = () => accion({ tipo: 'bannerGuardar', id: bannerEditando, nombre: $('banNombre').value, cargo: $('banCargo').value }).then(() => $('dlgBanner').close(), () => {});
+  $('banBorrar').onclick = () => { if (confirm('¿Borrar este banner?')) accion({ tipo: 'bannerBorrar', id: bannerEditando }).then(() => $('dlgBanner').close(), () => {}); };
+
+  // ---------- logo ----------
+  $('logoOn').onclick = () => {
+    if (!E.graficos.logo.archivo) return aviso('Primero sube una imagen o un video del logo.', true);
+    accion({ tipo: 'logo', visible: !E.graficos.logo.visible }).catch(() => {});
+  };
+  $('btnSubirLogo').onclick = () => $('archivoLogo').click();
+  $('archivoLogo').onchange = async () => {
+    const f = $('archivoLogo').files[0]; if (!f) return;
+    aviso('Subiendo el logo…');
+    try {
+      const r = await fetch('/api/logo', { method: 'POST', headers: { 'X-Nombre': encodeURIComponent(f.name).replace(/%/g, '') || 'logo.png' }, body: f });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'No se pudo subir.');
+      aviso('Logo listo');
+    } catch (e) { aviso(e.message, true); }
+    $('archivoLogo').value = '';
+  };
+  let tDesl = null;
+  const deslizar = (campo, input, out, suf) => { input.oninput = () => { out.textContent = input.value + suf; clearTimeout(tDesl); tDesl = setTimeout(() => accion({ tipo: 'logo', [campo]: +input.value }).catch(() => {}), 150); }; };
+  deslizar('opacidad', $('logoOpac'), $('logoOpacV'), '%');
+  deslizar('tamano', $('logoTam'), $('logoTamV'), '%');
+
+  // ---------- ajustes y ayuda ----------
+  $('navAjustes').onclick = () => { $('ajUrl').value = E.ajustes.obsUrl || 'ws://127.0.0.1:4455'; $('ajClave').value = ''; $('dlgAjustes').showModal(); };
+  $('ajGuardar').onclick = () => {
+    const d = { tipo: 'conexion', url: $('ajUrl').value };
+    if ($('ajClave').value) d.clave = $('ajClave').value;
+    accion(d).then(() => { $('dlgAjustes').close(); aviso('Conectando con OBS…'); }, () => {});
+  };
+  $('navAyuda').onclick = () => {
+    const ips = E.red.ips || [];
+    $('ayudaTableta').textContent = ips.length ? `Desde la tableta (mismo WiFi): http://${ips[0]}:${E.red.puerto}` : '';
+    $('dlgAyuda').showModal();
+  };
+
+  // ---------- teclado ----------
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input, textarea, select') || document.querySelector('dialog[open]')) return;
+    if (/^[1-9]$/.test(e.key)) { const c = E.obs.escenas[+e.key - 1]; if (c) accion({ tipo: 'previa', escena: c.nombre }).catch(() => {}); }
+    else if (e.key === 'Enter') { e.preventDefault(); accion({ tipo: 'transicion', transicion: 'corte' }).catch(() => {}); }
+    else if (e.key === ' ') { e.preventDefault(); accion({ tipo: 'transicion', transicion: 'fundido' }).catch(() => {}); }
+  });
+
+  conectar();
+  bucleMonitores();
+  bucleMultivista();
+}

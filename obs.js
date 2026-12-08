@@ -1,0 +1,221 @@
+// =============================================================
+//  MMMlive — Conexión con OBS (obs-websocket 5, viene dentro de OBS 28 o más nuevo)
+//  MMMlive no transmite por sí mismo: le da órdenes a OBS, que hace el trabajo pesado.
+//  - Usa el "modo estudio" de OBS: Próxima = vista previa, Al aire = programa.
+//  - Cada cámara es una escena de OBS. Las escenas que crea MMMlive llevan encima
+//    la fuente de gráficos (banners, logo mosca), que es una página de este programa.
+// =============================================================
+const { OBSWebSocket } = require('obs-websocket-js/json');
+
+const GRAFICOS = 'MMMlive · Gráficos';            // fuente de navegador con banners y logo
+const AYUDANTE = 'MMMlive · No borrar';            // escena donde vive la fuente de gráficos
+// transiciones de MMMlive → tipo de transición de OBS (el nombre cambia según el idioma de OBS)
+const TIPOS_TRANSICION = {
+  corte: ['cut_transition'],
+  fundido: ['fade_transition'],
+  barrido: ['wipe_transition', 'slide_transition', 'swipe_transition'],
+  pagina: ['swipe_transition', 'slide_transition']
+};
+// tipos de fuente de OBS para cada clase de cámara
+const TIPOS_CAMARA = {
+  celular: { kind: 'ffmpeg_source' },
+  hdmi: { kind: 'dshow_input', lista: 'video_device_id' },
+  ndi: { kind: 'ndi_source', lista: 'ndi_source_name' }
+};
+
+function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes }) {
+  const obs = new OBSWebSocket();
+  const estado = {
+    conectado: false, error: '', escenas: [], programa: '', previa: '',
+    transiciones: [], vivo: false, grabando: false, tiempo: '', lienzo: { ancho: 1920, alto: 1080 }
+  };
+  let reintento = null, refrescando = null;
+  const avisar = () => { try { alCambio(estado); } catch {} };
+
+  // ---------- conexión (se reintenta sola cada 3 s si OBS está cerrado) ----------
+  async function conectar() {
+    clearTimeout(reintento);
+    const { obsUrl, obsClave } = leerAjustes();
+    try {
+      await obs.connect(obsUrl || 'ws://127.0.0.1:4455', obsClave || undefined);
+      estado.conectado = true; estado.error = '';
+      await preparar();
+      await refrescar();
+    } catch (e) {
+      estado.conectado = false;
+      estado.error = mensajeError(e);
+      try { await obs.disconnect(); } catch {}
+      avisar();
+      reintento = setTimeout(conectar, 3000);
+    }
+  }
+  function mensajeError(e) {
+    const m = String(e && (e.message || e.code) || e);
+    if (/auth/i.test(m) || (e && e.code === 4009)) return 'La contraseña del servidor WebSocket de OBS no es correcta.';
+    if (/ECONNREFUSED|connect|closed|1006/i.test(m)) return 'OBS no está abierto, o su servidor WebSocket está apagado (en OBS: Herramientas → Ajustes del servidor WebSocket).';
+    return m;
+  }
+  obs.on('ConnectionClosed', () => {
+    if (!estado.conectado) return;
+    estado.conectado = false; estado.error = 'Se cerró la conexión con OBS. Reintentando…';
+    avisar();
+    reintento = setTimeout(conectar, 3000);
+  });
+
+  // cualquier cambio en OBS → leer todo de nuevo (agrupado para no repetir)
+  const cambio = () => { clearTimeout(refrescando); refrescando = setTimeout(() => refrescar().catch(() => {}), 120); };
+  ['CurrentProgramSceneChanged', 'CurrentPreviewSceneChanged', 'SceneListChanged', 'SceneCreated', 'SceneRemoved',
+    'SceneNameChanged', 'StreamStateChanged', 'RecordStateChanged', 'StudioModeStateChanged', 'CurrentSceneTransitionChanged']
+    .forEach(ev => obs.on(ev, cambio));
+  obs.on('StudioModeStateChanged', ({ studioModeEnabled }) => { if (!studioModeEnabled) obs.call('SetStudioModeEnabled', { studioModeEnabled: true }).catch(() => {}); });
+
+  // ---------- primera vez: modo estudio y fuente de gráficos ----------
+  async function preparar() {
+    await obs.call('SetStudioModeEnabled', { studioModeEnabled: true }).catch(() => {});
+    const v = await obs.call('GetVideoSettings');
+    estado.lienzo = { ancho: v.baseWidth, alto: v.baseHeight };
+    const { inputs } = await obs.call('GetInputList');
+    const ajustesGraficos = { url: urlGraficos(), width: v.baseWidth, height: v.baseHeight, fps: 30, reroute_audio: false, shutdown: false, restart_when_active: false };
+    if (!inputs.some(i => i.inputName === GRAFICOS)) {
+      const { scenes } = await obs.call('GetSceneList');
+      if (!scenes.some(s => s.sceneName === AYUDANTE)) await obs.call('CreateScene', { sceneName: AYUDANTE });
+      await obs.call('CreateInput', { sceneName: AYUDANTE, inputName: GRAFICOS, inputKind: 'browser_source', inputSettings: ajustesGraficos });
+    } else {
+      // la dirección puede cambiar (otro puerto): se actualiza siempre
+      await obs.call('SetInputSettings', { inputName: GRAFICOS, inputSettings: ajustesGraficos }).catch(() => {});
+    }
+  }
+
+  // ---------- leer el estado de OBS ----------
+  async function refrescar() {
+    if (!estado.conectado) return;
+    const [lista, trans, stream, rec] = await Promise.all([
+      obs.call('GetSceneList'), obs.call('GetSceneTransitionList'),
+      obs.call('GetStreamStatus').catch(() => ({})), obs.call('GetRecordStatus').catch(() => ({}))
+    ]);
+    const camaras = leerAjustes().camaras || {};
+    // OBS da las escenas de abajo hacia arriba: se invierte para mostrarlas en el mismo orden que en OBS
+    estado.escenas = lista.scenes.slice().reverse().map(s => s.sceneName).filter(n => n !== AYUDANTE)
+      .map(n => Object.assign({ nombre: n }, camaras[n] || {}));
+    estado.programa = lista.currentProgramSceneName || '';
+    estado.previa = lista.currentPreviewSceneName || '';
+    estado.transiciones = trans.transitions.map(t => ({ nombre: t.transitionName, tipo: t.transitionKind }));
+    estado.vivo = !!stream.outputActive; estado.tiempo = stream.outputTimecode || '';
+    estado.grabando = !!rec.outputActive;
+    avisar();
+  }
+  // el reloj de "En vivo" se actualiza cada segundo mientras se transmite
+  setInterval(async () => {
+    if (!estado.conectado || !estado.vivo) return;
+    try { const s = await obs.call('GetStreamStatus'); estado.tiempo = s.outputTimecode || ''; estado.vivo = !!s.outputActive; avisar(); } catch {}
+  }, 1000);
+
+  // ---------- acciones ----------
+  const exige = () => { if (!estado.conectado) throw new Error('OBS no está conectado.'); };
+
+  async function ponerPrevia(escena) { exige(); await obs.call('SetCurrentPreviewScene', { sceneName: escena }); }
+
+  // Pasa la Próxima al aire con la transición elegida
+  async function transicion(tipo, duracion) {
+    exige();
+    const tipos = TIPOS_TRANSICION[tipo] || TIPOS_TRANSICION.fundido;
+    let t = null;
+    for (const k of tipos) { t = estado.transiciones.find(x => x.tipo === k); if (t) break; }
+    let aviso = '';
+    if (!t) {
+      t = estado.transiciones.find(x => x.tipo === 'fade_transition') || estado.transiciones[0];
+      aviso = tipo === 'barrido' ? 'OBS no tiene la transición «Barrido» (Luma Wipe/Deslizar). Se usó Fundido.'
+        : tipo === 'pagina' ? 'OBS no tiene la transición «Barrer» (Swipe). Se usó Fundido.' : '';
+    }
+    if (!t) throw new Error('OBS no tiene transiciones.');
+    await obs.call('SetCurrentSceneTransition', { transitionName: t.nombre });
+    if (t.tipo !== 'cut_transition') await obs.call('SetCurrentSceneTransitionDuration', { transitionDuration: Math.max(50, Math.min(5000, +duracion || 1000)) }).catch(() => {});
+    await obs.call('TriggerStudioModeTransition');
+    return { aviso };
+  }
+
+  // Nueva cámara: crea la escena, la fuente y le pone encima los gráficos
+  async function agregarCamara(tipo, nombreQuerido) {
+    exige();
+    const def = TIPOS_CAMARA[tipo];
+    if (!def) throw new Error('Tipo de cámara desconocido.');
+    const { scenes } = await obs.call('GetSceneList');
+    const usados = new Set(scenes.map(s => s.sceneName));
+    const base = (String(nombreQuerido || '').trim() || { celular: 'Celular', hdmi: 'Cámara HDMI', ndi: 'Cámara NDI' }[tipo]).slice(0, 40);
+    let nombre = base, n = 2;
+    while (usados.has(nombre)) nombre = `${base} ${n++}`;
+
+    const ajustes = leerAjustes();
+    const camaras = Object.assign({}, ajustes.camaras);
+    const info = { tipo };
+    let inputSettings = {};
+    if (tipo === 'celular') {
+      const puertos = new Set(Object.values(camaras).map(c => c.puerto).filter(Boolean));
+      let p = 9000; while (puertos.has(p)) p++;
+      info.puerto = p;
+      inputSettings = { is_local_file: false, input: `srt://0.0.0.0:${p}?mode=listener`, input_format: 'mpegts', reconnect_delay_sec: 2, restart_on_activate: false, close_when_inactive: false, hw_decode: true, buffering_mb: 1 };
+    }
+    const fuente = `${nombre} (${{ celular: 'SRT', hdmi: 'HDMI', ndi: 'NDI' }[tipo]})`;
+    await obs.call('CreateScene', { sceneName: nombre });
+    const { sceneItemId } = await obs.call('CreateInput', { sceneName: nombre, inputName: fuente, inputKind: def.kind, inputSettings });
+    // que llene la pantalla
+    await obs.call('SetSceneItemTransform', {
+      sceneName: nombre, sceneItemId,
+      sceneItemTransform: { positionX: 0, positionY: 0, alignment: 5, boundsType: 'OBS_BOUNDS_SCALE_INNER', boundsAlignment: 0, boundsWidth: estado.lienzo.ancho, boundsHeight: estado.lienzo.alto }
+    }).catch(() => {});
+    // gráficos encima
+    await obs.call('CreateSceneItem', { sceneName: nombre, sourceName: GRAFICOS }).catch(() => {});
+    info.fuente = fuente;
+    camaras[nombre] = info;
+    guardarAjustes({ camaras });
+    // para HDMI y NDI: lista para elegir el aparato
+    let opciones = [];
+    if (def.lista) {
+      try {
+        const r = await obs.call('GetInputPropertiesListPropertyItems', { inputName: fuente, propertyName: def.lista });
+        opciones = r.propertyItems.filter(x => x.itemEnabled !== false).map(x => ({ nombre: x.itemName, valor: x.itemValue }));
+      } catch { opciones = []; }
+    }
+    await refrescar();
+    return { nombre, fuente, puerto: info.puerto || null, opciones, lista: def.lista || null };
+  }
+
+  async function elegirAparato(fuente, propiedad, valor) {
+    exige();
+    if (!['video_device_id', 'ndi_source_name'].includes(propiedad)) throw new Error('Propiedad no permitida.');
+    await obs.call('SetInputSettings', { inputName: fuente, inputSettings: { [propiedad]: valor } });
+  }
+
+  async function quitarCamara(nombre) {
+    exige();
+    const camaras = Object.assign({}, leerAjustes().camaras);
+    const info = camaras[nombre];
+    await obs.call('RemoveScene', { sceneName: nombre });
+    if (info && info.fuente) await obs.call('RemoveInput', { inputName: info.fuente }).catch(() => {});
+    delete camaras[nombre];
+    guardarAjustes({ camaras });
+    await refrescar();
+  }
+
+  async function vivo(encender) { exige(); await obs.call(encender ? 'StartStream' : 'StopStream'); }
+  async function grabar(encender) { exige(); await obs.call(encender ? 'StartRecord' : 'StopRecord'); }
+
+  // Foto pequeña de una escena para la vista previa del Control
+  async function captura(escena, ancho) {
+    exige();
+    const w = Math.max(160, Math.min(960, +ancho || 480));
+    const r = await obs.call('GetSourceScreenshot', { sourceName: escena, imageFormat: 'jpg', imageWidth: w, imageCompressionQuality: 70 });
+    return Buffer.from(String(r.imageData).replace(/^data:image\/\w+;base64,/, ''), 'base64');
+  }
+
+  async function reconectar() {
+    estado.conectado = false;
+    try { await obs.disconnect(); } catch {}
+    conectar();
+  }
+
+  conectar();
+  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, vivo, grabar, captura, reconectar, refrescar, GRAFICOS };
+}
+
+module.exports = { crearOBS, GRAFICOS, AYUDANTE, TIPOS_TRANSICION };
