@@ -32,7 +32,7 @@
   <div class="cuerpo">
     <header class="barra">
       <div class="titulo"><span id="fecha"></span><h1 id="tituloVista">Transmisión en vivo</h1></div>
-      <div class="estado-obs" id="estadoObs" role="status"><i></i><span>Conectando con OBS…</span></div>
+      <div class="estado-obs" id="estadoObs" role="status"><i></i><span>Encendiendo el motor de video…</span></div>
       <span class="relleno"></span>
       <button class="b pildora" id="btnGrabar"><i></i><span>Grabar</span></button>
       <button class="pildora" id="btnVivo">Empezar transmisión</button>
@@ -43,7 +43,7 @@
       <div class="col">
         <section class="c">
           <div class="cab"><h2>Cámaras</h2><span class="nota" style="margin:0">Teclas 1 a 9</span></div>
-          <div id="listaCamaras"><div class="vacio">Esperando a OBS…</div></div>
+          <div id="listaCamaras"><div class="vacio">Esperando al motor de video…</div></div>
           <div class="agregar">
             <button class="negro" data-clase="ndi">+ NDI</button>
             <button class="negro" data-clase="celular">+ Celular</button>
@@ -109,7 +109,7 @@
             <div class="b stat"><span class="t"><i style="background:var(--g-naranja)"></i>Grabación</span><strong id="statGrabar">No</strong></div>
             <div class="b stat"><span class="t"><i style="background:var(--g-verde)"></i>Cámaras</span><strong id="statCamaras">0</strong></div>
           </div>
-          <p class="nota">La clave de YouTube o Facebook se pone en OBS: Ajustes → Emisión.</p>
+          <p class="nota">La clave de YouTube o Facebook se pone en Ajustes.</p>
         </section>
 
         <section class="c">
@@ -180,40 +180,43 @@
 
 <dialog id="dlgAjustes">
   <h3>Ajustes</h3>
-  <div class="fila-aj"><div><b>Abrir OBS automáticamente</b><small>MMMlive abre OBS escondido junto al reloj de Windows y lo cierra al salir. Se aplica al volver a abrir MMMlive.</small></div>
-    <button class="interruptor" id="ajAuto" aria-pressed="true" aria-label="Abrir OBS automáticamente"></button></div>
-  <p class="nota">Para ver OBS: haz doble clic en su ícono junto al reloj de Windows (puede estar en la flechita ^).</p>
+  <label for="ajServicio">Transmitir a</label>
+  <select id="ajServicio"><option value="youtube">YouTube</option><option value="facebook">Facebook</option><option value="otro">Otro (servidor RTMP)</option></select>
+  <div id="ajServidorFila" hidden><label for="ajServidor">Dirección del servidor</label><input type="text" id="ajServidor" placeholder="rtmp://…"></div>
+  <label for="ajClaveEmision">Clave de transmisión</label>
+  <input type="password" id="ajClaveEmision" autocomplete="off">
+  <p class="nota">YouTube: Studio → Emitir en directo → «Clave de transmisión». Facebook: Video en vivo → «Clave de transmisión».</p>
   <div class="fila-aj solo-programa"><div><b>Versión <span id="ajVersion"></span></b><small>Las versiones nuevas se instalan al cerrar el programa.</small></div>
     <button class="b pildora" id="ajActualizar" style="height:40px">Buscar actualizaciones</button></div>
-  <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Conexión con OBS a mano</summary>
-  <p class="nota">Solo si abres OBS tú mismo: en OBS, Herramientas → Ajustes del servidor WebSocket. Copia aquí el puerto y la contraseña.</p>
-  <label for="ajUrl">Dirección</label><input type="text" id="ajUrl" placeholder="ws://127.0.0.1:4455">
-  <label for="ajClave">Contraseña del servidor WebSocket</label><input type="password" id="ajClave" placeholder="Déjala vacía si no cambia">
+  <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Avanzado</summary>
+    <label for="ajMotor">Motor de video</label>
+    <select id="ajMotor"><option value="mmmlive">El de MMMlive (recomendado)</option><option value="obs">Mi OBS instalado</option><option value="mano">Conecto mi OBS a mano</option></select>
+    <p class="nota">MMMlive trae su propio motor de video (OBS escondido) y no toca el OBS que tengas instalado. El cambio se aplica al volver a abrir MMMlive.</p>
+    <label for="ajUrl">Dirección (solo «a mano»)</label><input type="text" id="ajUrl" placeholder="ws://127.0.0.1:4455">
+    <label for="ajClave">Contraseña del servidor WebSocket (solo «a mano»)</label><input type="password" id="ajClave" placeholder="Déjala vacía si no cambia">
   </details>
-  <div class="botones"><button class="b pildora" data-cerrar>Cancelar</button><button class="pildora negro" id="ajGuardar">Conectar</button></div>
+  <div class="botones"><button class="b pildora" data-cerrar>Cancelar</button><button class="pildora negro" id="ajGuardar">Guardar</button></div>
 </dialog>
 
 <dialog id="dlgObs">
-  <h3>MMMlive no se conecta con OBS</h3>
+  <h3>El motor de video no responde</h3>
   <ol class="pasos">
-    <li>Busca el ícono de <b>OBS</b> junto al reloj de Windows (puede estar en la flechita <b>^</b>) y haz doble clic para ver OBS.</li>
-    <li>En OBS: <b>Herramientas → Ajustes del servidor WebSocket</b>.</li>
-    <li>Marca <b>«Habilitar servidor WebSocket»</b> y presiona <b>Aceptar</b>. No cambies la contraseña: MMMlive pone la suya.</li>
-    <li>En unos segundos arriba dirá <b>«OBS conectado»</b>. Esto se hace una sola vez.</li>
+    <li>La primera vez, MMMlive descarga su motor de video (unos 180 MB). Espera a que termine: arriba se ve el porcentaje.</li>
+    <li>Si dice que no se pudo descargar, revisa que la PC tenga internet y vuelve a abrir MMMlive.</li>
+    <li>Si sigue sin responder, cierra MMMlive y vuelve a abrirlo.</li>
   </ol>
-  <p class="nota">Si OBS ya estaba abierto antes que MMMlive: ciérralo y vuelve a abrir MMMlive, para que lo abra él.</p>
+  <p class="nota">Si usas tu propio OBS (Ajustes → Avanzado): en OBS, Herramientas → Ajustes del servidor WebSocket → «Habilitar».</p>
   <div class="botones"><button class="pildora negro" data-cerrar>Entendido</button></div>
 </dialog>
 
 <dialog id="dlgAyuda">
   <h3>Cómo se usa MMMlive</h3>
   <ol class="pasos">
-    <li>MMMlive abre <b>OBS</b> solo y escondido (ícono junto al reloj de Windows). Solo hace falta tener OBS instalado.</li>
-    <li>Agrega cámaras con <b>+ Celular</b>, <b>+ HDMI</b> o <b>+ NDI</b>. Cada cámara es una escena de OBS.</li>
+    <li>MMMlive trae su propio <b>motor de video</b>: no hace falta instalar nada más. La primera vez lo descarga solo.</li>
+    <li>Agrega cámaras con <b>+ Celular</b>, <b>+ HDMI</b> o <b>+ NDI</b>.</li>
     <li>Toca una cámara para dejarla en <b>Próxima</b> y pásala <b>al aire</b> con Cortar, Fundido, Barrido o Página.</li>
     <li><b>Fotos y videos</b>: súbelos con «+ Subir», tócalos para dejarlos en Próxima y pásalos al aire. Con ⋯ eliges bucle, volver a la cámara anterior o usarlos como cortinilla.</li>
-    <li>Barrido y Página usan las transiciones «Barrido luma» y «Barrer» de OBS: agrégalas una vez en OBS (Transiciones de escena → +).</li>
-    <li>La clave de YouTube o Facebook se pone en OBS (Ajustes → Emisión). Después usa <b>Empezar transmisión</b>.</li>
+        <li>La clave de YouTube o Facebook se pone en <b>Ajustes</b>. Después usa <b>Empezar transmisión</b>.</li>
   </ol>
   <p class="nota">Teclas: 1–9 prepara una cámara · Enter corta · Espacio funde.</p>
   <p class="nota" id="ayudaTableta"></p>

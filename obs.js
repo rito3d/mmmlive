@@ -42,6 +42,8 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
       estado.conectado = true; estado.error = '';
       await preparar();
       await asegurarGraficos().catch(() => {});
+      const em = leerAjustes().emision;
+      if (em && em.clave) await ponerEmision(em).catch(() => {});
       await refrescar();
       await leerAudio().catch(() => {});
     } catch (e) {
@@ -55,7 +57,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   function mensajeError(e) {
     const m = String(e && (e.message || e.code) || e);
     if (/auth/i.test(m) || (e && e.code === 4009)) return 'La contraseña del servidor WebSocket de OBS no es correcta.';
-    if (/ECONNREFUSED|connect|closed|1006/i.test(m)) return 'OBS no está abierto, o su servidor WebSocket está apagado (en OBS: Herramientas → Ajustes del servidor WebSocket).';
+    if (/ECONNREFUSED|connect|closed|1006/i.test(m)) return 'El motor de video todavía no responde.';
     return m;
   }
   obs.on('ConnectionClosed', () => {
@@ -363,6 +365,15 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     await leerAudio().catch(() => {});
   }
 
+  // a dónde se transmite: YouTube, Facebook u otro servidor RTMP
+  const SERVIDORES = { youtube: 'rtmp://a.rtmp.youtube.com/live2', facebook: 'rtmps://live-api-s.facebook.com:443/rtmp/' };
+  async function ponerEmision({ servicio, servidor, clave }) {
+    exige();
+    const server = servicio === 'otro' ? servidor : SERVIDORES[servicio] || SERVIDORES.youtube;
+    if (!server || !clave) return;
+    await obs.call('SetStreamServiceSettings', { streamServiceType: 'rtmp_custom', streamServiceSettings: { server, key: clave, use_auth: false } });
+  }
+
   async function reconectar() {
     estado.conectado = false;
     try { await obs.disconnect(); } catch {}
@@ -370,7 +381,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   }
 
   conectar();
-  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, verAudio, agregarAudio, quitarAudio, GRAFICOS };
+  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, verAudio, ponerEmision, agregarAudio, quitarAudio, GRAFICOS };
 }
 
 module.exports = { crearOBS, GRAFICOS, AYUDANTE, TIPOS_TRANSICION };

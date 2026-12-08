@@ -40,6 +40,7 @@ function manejar(tipo, d) {
     case 'GetInputMute': { const i = st.inputs.find(x => x.inputName === d.inputName); if (!i || !CON_AUDIO.includes(i.inputKind)) throw [604, 'sin audio']; return { inputMuted: !!st.mudo[d.inputName] }; }
     case 'SetInputVolume': st.volumen[d.inputName] = d.inputVolumeDb; evento('InputVolumeChanged', { inputName: d.inputName, inputVolumeDb: d.inputVolumeDb }); return {};
     case 'SetInputMute': st.mudo[d.inputName] = d.inputMuted; evento('InputMuteStateChanged', { inputName: d.inputName, inputMuted: d.inputMuted }); return {};
+    case 'SetStreamServiceSettings': st.emision = d; return {};
     case 'GetSourceScreenshot': return { imageData: PNG };
     case 'GetEstadoPrueba': return JSON.parse(JSON.stringify(st));
     default: throw [204, 'desconocido ' + tipo];

@@ -30,19 +30,23 @@
     if (c.tipo === 'celular') return `Celular por SRT, puerto ${c.puerto}`;
     if (c.tipo === 'hdmi') return 'HDMI con capturadora';
     if (c.tipo === 'ndi') return 'Cámara por NDI';
-    return 'Escena de OBS';
+    return 'Escena';
   }
   function pintar() {
     const o = E.obs;
     const eo = $('estadoObs');
     eo.className = 'estado-obs' + (o.conectado ? ' ok' : '');
-    let msg = o.error || 'Conectando con OBS…';
-    if (!o.conectado && /no está abierto/.test(msg)) {
-      if (E.arranque === 'sin-obs') msg = 'No se encontró OBS en esta PC. Instálalo desde obsproject.com.';
-      else if (E.arranque === 'abierto-por-mmmlive') msg = 'Abriendo OBS… Si tarda más de 30 s, toca aquí.';
-      else if (E.arranque === 'ya-abierto') msg = 'OBS ya estaba abierto con otro control remoto. Toca aquí.';
+    let msg = o.error || 'Encendiendo el motor de video…';
+    if (!o.conectado) {
+      const ar = E.arranque;
+      if (ar === 'descargando') msg = `Preparando el motor de video (solo la primera vez): ${E.progreso || 0} %`;
+      else if (ar === 'preparando') msg = 'Preparando el motor de video…';
+      else if (ar === 'abierto-por-mmmlive') msg = 'Encendiendo el motor de video…';
+      else if (ar === 'sin-internet') msg = 'No se pudo descargar el motor de video. Revisa internet y vuelve a abrir MMMlive.';
+      else if (ar === 'sin-obs') msg = 'No se encontró OBS en esta PC (Ajustes → Avanzado).';
+      else if (ar === 'ya-abierto') msg = 'OBS ya estaba abierto. Toca aquí.';
     }
-    eo.querySelector('span').textContent = o.conectado ? 'OBS conectado' : msg;
+    eo.querySelector('span').textContent = o.conectado ? 'Listo' : msg;
     eo.title = o.conectado ? '' : (o.error || '');
 
     const vivo = $('btnVivo');
@@ -59,7 +63,7 @@
     const clavesCam = (o.conectado ? 'c' : 'd') + (o.error || '') + cams.map(c => c.nombre + '|' + infoCamara(c) + '|' + (c.tipo || '')).join('\n');
     if (lista.dataset.claves !== clavesCam) {
       lista.dataset.claves = clavesCam;
-      if (!o.conectado) lista.innerHTML = `<div class="vacio">${esc(o.error || 'Esperando a OBS…')}</div>`;
+      if (!o.conectado) lista.innerHTML = `<div class="vacio">${esc(o.conectado ? '' : 'Esperando al motor de video…')}</div>`;
       else if (!cams.length) lista.innerHTML = '<div class="vacio">Todavía no hay cámaras. Agrega una abajo.</div>';
       else lista.innerHTML = cams.map((c, i) => `<div class="fila-cam">
         <button class="b camara" data-escena="${esc(c.nombre)}">
@@ -178,7 +182,7 @@
     const bien = await cargarCaptura(img, escena, ancho);
     if (escena !== (id === 'monPrevia' ? E.obs.previa : E.obs.programa)) return;   // cambió mientras cargaba
     if (bien) sin.hidden = true;
-    else { img.hidden = true; sin.textContent = E.obs.conectado ? `OBS no da imagen de «${escena}»` : 'OBS no está conectado'; sin.hidden = false; }
+    else { img.hidden = true; sin.textContent = E.obs.conectado ? `Sin imagen de «${escena}»` : 'Esperando al motor de video…'; sin.hidden = false; }
   }
   async function bucleMonitores() {
     if (!document.hidden) await Promise.all([
@@ -221,7 +225,7 @@
     const claves = (o.conectado ? 'c' : 'd') + au.map(a => a.nombre + a.propio + a.tipo).join('|');
     if (cont.dataset.claves !== claves) {
       cont.dataset.claves = claves;
-      cont.innerHTML = !o.conectado ? '<div class="vacio">Esperando a OBS…</div>'
+      cont.innerHTML = !o.conectado ? '<div class="vacio">Esperando al motor de video…</div>'
         : !au.length ? '<div class="vacio">Todavía no hay canales. Toca «+ Agregar audio» y elige tu micrófono o tu consola.</div>'
         : au.map(a => `<div class="tira" data-audio="${esc(a.nombre)}">
             <button class="enlace ocultar" data-ocultaraudio="${esc(a.nombre)}" aria-label="Quitar ${esc(a.nombre)} del mezclador" title="Quitar del mezclador">×</button>
@@ -277,7 +281,7 @@
     const ocultos = (E.obs.audios || []).filter(a => !a.visible);
     $('listaOcultos').innerHTML = ocultos.length ? ocultos.map(a => `<div class="canal-oculto"><span><b>${esc(a.nombre)}</b><small>${esc(NOMBRES_AUDIO[a.tipo] || 'Audio')}</small></span>
         <button class="b pildora" data-veraudio="${esc(a.nombre)}">Mostrar</button></div>`).join('')
-      : '<p class="nota">Todos los canales de OBS ya están en el mezclador.</p>';
+      : '<p class="nota">Todos los canales ya están en el mezclador.</p>';
     $('dlgAudio').showModal();
   }
   $('btnNuevoAudio').onclick = abrirAgregarAudio;
@@ -315,7 +319,7 @@
     if (t.dataset.trans) return accion({ tipo: 'transicion', transicion: t.dataset.trans }).catch(() => {});
     if (t.dataset.dur) { E.ajustes.duracion = +t.dataset.dur; pintar(); return accion({ tipo: 'duracion', duracion: +t.dataset.dur }).catch(() => {}); }
     if (t.dataset.quitar) {
-      if (confirm(`¿Quitar la cámara «${t.dataset.quitar}»? Se borra su escena de OBS.`)) accion({ tipo: 'quitarCamara', escena: t.dataset.quitar }).catch(() => {});
+      if (confirm(`¿Quitar la cámara «${t.dataset.quitar}»? `)) accion({ tipo: 'quitarCamara', escena: t.dataset.quitar }).catch(() => {});
       return;
     }
     if (t.dataset.mudo) { const a = (E.obs.audios || []).find(x => x.nombre === t.dataset.mudo); return accion({ tipo: 'audioMudo', nombre: t.dataset.mudo, mudo: !(a && a.mudo) }).catch(() => {}); }
@@ -370,7 +374,7 @@
         ? `<label for="aparato">¿Qué ${r.audio ? 'micrófono o consola' : r.lista === 'ndi_source_name' ? 'cámara NDI' : 'capturadora'} es?</label>
            <select id="aparato">${r.opciones.map(o => `<option value="${esc(o.valor)}">${esc(o.nombre)}</option>`).join('')}</select>`
         : r.audio ? '<p>Windows no muestra ninguna entrada de audio. Conecta la consola o el micrófono por USB y vuelve a intentarlo.</p>'
-        : `<p>No se encontraron ${r.lista === 'ndi_source_name' ? 'cámaras NDI (¿está instalado DistroAV en OBS?)' : 'capturadoras conectadas'}. Puedes elegirla después en OBS.</p>`;
+        : `<p>No se encontraron ${r.lista === 'ndi_source_name' ? 'cámaras NDI (hace falta tener instalado NDI y DistroAV)' : 'capturadoras conectadas'}. Conéctala y vuelve a agregarla.</p>`;
     }
     $('listoTitulo').textContent = r.audio ? `«${r.nombre}» lista` : `«${r.nombre}» agregada`;
     if (r.audio && r.opciones && r.opciones.length) h += '<p class="nota">Suena en todas las cámaras. Sube o baja su volumen en «Audio».</p>';
@@ -419,7 +423,7 @@
     accion({ tipo: 'medioAjustar', id: medioAbierto, [campo]: v }).catch(() => {});
   }; };
   interruptorMedio('medBucle', 'bucle'); interruptorMedio('medVolver', 'volver'); interruptorMedio('medCort', 'cortinilla');
-  $('medBorrar').onclick = () => { if (confirm('¿Borrar esta foto o video? También se quita de OBS.')) accion({ tipo: 'medioBorrar', id: medioAbierto }).then(() => $('dlgMedio').close(), () => {}); };
+  $('medBorrar').onclick = () => { if (confirm('¿Borrar esta foto o video? ')) accion({ tipo: 'medioBorrar', id: medioAbierto }).then(() => $('dlgMedio').close(), () => {}); };
   $('dlgMedio').addEventListener('close', () => { const v = $('medVista').querySelector('video'); if (v) v.pause(); });
   $('btnCortinilla').onclick = () => accion({ tipo: 'cortinilla' }).catch(() => {});
 
@@ -464,22 +468,29 @@
   // ---------- ajustes y ayuda ----------
   if (/Electron/.test(navigator.userAgent)) document.body.classList.add('programa');
   $('estadoObs').onclick = () => { if (!E.obs.conectado) $('dlgObs').showModal(); };
+  const pintarServicio = () => { $('ajServidorFila').hidden = $('ajServicio').value !== 'otro'; };
+  $('ajServicio').onchange = pintarServicio;
   $('navAjustes').onclick = () => {
-    $('ajUrl').value = E.ajustes.obsUrl || 'ws://127.0.0.1:4455'; $('ajClave').value = '';
-    $('ajAuto').setAttribute('aria-pressed', E.ajustes.obsAuto === false ? 'false' : 'true');
+    const em = E.ajustes.emision || {};
+    $('ajServicio').value = em.servicio || 'youtube'; $('ajServidor').value = em.servidor || ''; pintarServicio();
+    $('ajClaveEmision').value = ''; $('ajClaveEmision').placeholder = em.hayClave ? 'Ya está guardada (escribe otra para cambiarla)' : 'Pégala aquí';
+    $('ajMotor').value = E.ajustes.obsAuto === false ? 'mano' : (E.ajustes.motor || 'mmmlive');
+    $('ajUrl').value = E.ajustes.obsUrl || ''; $('ajClave').value = '';
     $('ajVersion').textContent = E.version || '';
     $('dlgAjustes').showModal();
   };
-  $('ajAuto').onclick = () => {
-    const v = $('ajAuto').getAttribute('aria-pressed') !== 'true';
-    $('ajAuto').setAttribute('aria-pressed', String(v)); E.ajustes.obsAuto = v;
-    accion({ tipo: 'obsAuto', valor: v }).then(() => aviso(v ? 'OBS se abrirá solo la próxima vez' : 'Tendrás que abrir OBS tú mismo'), () => {});
-  };
   $('ajActualizar').onclick = () => window.open('/__actualizar');
-  $('ajGuardar').onclick = () => {
-    const d = { tipo: 'conexion', url: $('ajUrl').value };
-    if ($('ajClave').value) d.clave = $('ajClave').value;
-    accion(d).then(() => { $('dlgAjustes').close(); aviso('Conectando con OBS…'); }, () => {});
+  $('ajGuardar').onclick = async () => {
+    try {
+      await accion({ tipo: 'emision', servicio: $('ajServicio').value, servidor: $('ajServidor').value, clave: $('ajClaveEmision').value });
+      const motor = $('ajMotor').value, antes = E.ajustes.obsAuto === false ? 'mano' : (E.ajustes.motor || 'mmmlive');
+      if (motor !== antes) { await accion({ tipo: 'motor', motor }); aviso('El cambio de motor se aplica al volver a abrir MMMlive'); }
+      if (motor === 'mano' && ($('ajUrl').value !== (E.ajustes.obsUrl || '') || $('ajClave').value)) {
+        const d = { tipo: 'conexion', url: $('ajUrl').value }; if ($('ajClave').value) d.clave = $('ajClave').value;
+        await accion(d);
+      }
+      $('dlgAjustes').close(); if (motor === antes) aviso('Ajustes guardados');
+    } catch {}
   };
   $('navAyuda').onclick = () => {
     const ips = E.red.ips || [];

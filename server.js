@@ -73,7 +73,12 @@ const obs = crearOBS({
 const enviarMedios = () => enviar('medios', ajustes.medios);
 
 function estadoCompleto() {
-  return { arranque: module.exports.arranqueOBS ? module.exports.arranqueOBS() : '', obs: obs.estado, graficos, medios: ajustes.medios, ajustes: { obsUrl: ajustes.obsUrl, hayClave: !!ajustes.obsClave, duracion: ajustes.duracion, obsAuto: ajustes.obsAuto !== false }, red: red(), version: VERSION };
+  const arr = module.exports.arranqueOBS ? module.exports.arranqueOBS() : {};
+  const em = ajustes.emision || {};
+  return { arranque: arr.estado || '', progreso: arr.progreso || 0, obs: obs.estado, graficos, medios: ajustes.medios,
+    ajustes: { obsUrl: ajustes.obsUrl, hayClave: !!ajustes.obsClave, duracion: ajustes.duracion, obsAuto: ajustes.obsAuto !== false, motor: ajustes.motor || 'mmmlive',
+      emision: { servicio: em.servicio || 'youtube', servidor: em.servidor || '', hayClave: !!em.clave } },
+    red: red(), version: VERSION };
 }
 function red() {
   const ips = [];
@@ -107,6 +112,18 @@ async function accion(a) {
     case 'agregarAudio': return obs.agregarAudio(limpio(a.nombre, 40));
     case 'quitarAudio': await obs.quitarAudio(limpio(a.nombre, 200)); return {};
     case 'obsAuto': guardarAjustes({ obsAuto: !!a.valor }); return {};
+    case 'motor': {
+      const m = ['mmmlive', 'obs', 'mano'].includes(a.motor) ? a.motor : 'mmmlive';
+      guardarAjustes({ motor: m === 'obs' ? 'obs' : 'mmmlive', obsAuto: m !== 'mano' }); return {};
+    }
+    case 'emision': {
+      const servicio = ['youtube', 'facebook', 'otro'].includes(a.servicio) ? a.servicio : 'youtube';
+      const antes = ajustes.emision || {};
+      const em = { servicio, servidor: servicio === 'otro' ? limpio(a.servidor, 300) : '', clave: a.clave == null || a.clave === '' ? (antes.clave || '') : limpio(a.clave, 300) };
+      guardarAjustes({ emision: em });
+      if (obs.estado.conectado) await obs.ponerEmision(em);
+      enviar('todo', estadoCompleto()); return {};
+    }
     case 'conexion':
       guardarAjustes({ obsUrl: limpio(a.url, 200) || 'ws://127.0.0.1:4455', obsClave: a.clave == null ? ajustes.obsClave : limpio(a.clave, 200) });
       obs.reconectar(); return {};
@@ -294,4 +311,10 @@ servidor.listen(PUERTO, '0.0.0.0', () => {
   if (module.exports.alListo) module.exports.alListo();
 });
 
-module.exports = { PUERTO, alListo: null, alError: null, estadoOBS: () => obs.estado, arranqueOBS: null };
+module.exports = {
+  PUERTO, alListo: null, alError: null, estadoOBS: () => obs.estado, arranqueOBS: null,
+  // el programa avisa cómo va el motor de video (descargando, abriendo…)
+  avisarArranque: () => enviar('todo', estadoCompleto()),
+  // el programa abrió el motor: conectarse a él
+  usarMotor: (url, clave) => { guardarAjustes({ obsUrl: url, obsClave: clave, obsClaveAuto: clave }); obs.reconectar(); enviar('todo', estadoCompleto()); }
+};

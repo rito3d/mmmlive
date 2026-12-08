@@ -1,8 +1,8 @@
 {
   "name": "mmmlive",
   "productName": "MMMlive",
-  "version": "0.5.0",
-  "description": "MMMlive - Transmisión en vivo de la iglesia (control de OBS)",
+  "version": "0.6.0",
+  "description": "MMMlive - Transmisión en vivo de la iglesia",
   "author": "Iglesia MMM",
   "main": "programa.js",
   "repository": "https://github.com/rito3d/mmmlive",
