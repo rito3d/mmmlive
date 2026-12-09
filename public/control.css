@@ -570,3 +570,17 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .centro { gap: 8px; }
 .tira { padding-top: 2px; padding-bottom: 2px; }
 .tira .fader { height: 28px; }
+
+/* 0.7.6: número de cada escena como botón redondo gris en relieve (referencia del usuario: 1-2-3-4)
+   anillo hundido claro por fuera y disco levantado por dentro; al aire el disco se ve apretado con el número blanco */
+.escena .num { left: 5px; top: 5px; width: 26px; height: 26px; min-width: 0; padding: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font: 700 12px/1 Outfit, sans-serif; color: #444852;
+  text-shadow: 0 1px 0 rgba(255,255,255,.85);
+  background: radial-gradient(circle, #f4f4f5 0 54%, #c9cacd 57%, #e6e6e8 62%, #d4d5d8 100%);
+  box-shadow: 0 2px 4px rgba(0,0,0,.35), inset 0 1px 0 #fff, inset 0 -1px 1px rgba(0,0,0,.12); }
+.escena .num::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; z-index: -1;
+  background: linear-gradient(180deg, #fbfbfb, #d7d8db); box-shadow: 0 1px 2px rgba(0,0,0,.35), inset 0 1px 0 #fff; }
+.escena .num { isolation: isolate; }
+.escena.aire .num { color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.45); }
+.escena.aire .num::before { background: linear-gradient(180deg, #a9abb1, #c8cacf); box-shadow: inset 0 2px 3px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.6); }
+.escena .quitar { left: 35px; top: 8px; }
