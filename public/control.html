@@ -49,7 +49,7 @@
     <div class="grilla" id="vistaVivo">
       <input type="file" id="archivoMedio" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mkv" multiple hidden>
       <!-- Centro: próxima, al aire, transiciones, banners -->
-      <div class="col">
+      <div class="col" data-dock="izq">
         <div class="monitores">
           <div>
             <div class="mon-cab"><b style="color:var(--acento)">Próxima</b><span id="nomPrevia"></span></div>
@@ -68,12 +68,12 @@
           </div>
         </div>
 
-        <section class="c">
+        <section class="c panel" data-panel="escenas">
           <div class="cab"><h2>Escenas</h2><span class="nota" style="margin:0 auto 0 10px">Un toque: Próxima · otro toque: al aire · mouse encima: sus banners</span></div>
           <div class="escenas" id="escenas"><div class="vacio">Esperando al motor de video…</div></div>
         </section>
 
-        <section class="c">
+        <section class="c panel" data-panel="banners">
           <div class="cab"><h2>Banners de nombre y cargo</h2>
           <div class="estilos" role="group" aria-label="Estilo de los banners">
             <button class="b" data-estilo="dorado"><i class="m-dorado"></i>Dorado</button>
@@ -89,9 +89,10 @@
         </section>
       </div>
 
+      <div class="divisor" id="divisor" role="separator" aria-orientation="vertical" aria-label="Ancho de la columna derecha" tabindex="0" title="Arrastra para cambiar el ancho"></div>
       <!-- Derecha: transmisión y logo -->
-      <div class="col">
-        <section class="c">
+      <div class="col" data-dock="der">
+        <section class="c panel" data-panel="transmision">
           <div class="cab"><h2 title="La clave de YouTube o Facebook se pone en Ajustes">Transmisión</h2></div>
           <div class="stats">
             <div class="b stat"><span class="t"><i style="background:var(--g-rosa)"></i>Estado</span><strong id="statVivo">Apagada</strong></div>
@@ -101,9 +102,9 @@
           </div>
         </section>
 
-        <section class="c">
+        <section class="c panel" data-panel="logo">
           <div class="cab"><h2>Logo mosca</h2><button class="interruptor" id="logoOn" aria-pressed="false" aria-label="Mostrar logo mosca"></button></div>
-          <div class="logo-vista" id="logoVista"><span class="nota" style="margin:0">Sin logo todavía</span></div>
+          <div class="logo-vista" id="logoVista" hidden><span class="nota" style="margin:0">Sin logo todavía</span></div>
           <div style="display:flex;gap:8px;margin-top:10px">
             <button class="b pildora" id="btnSubirLogo" style="flex:1;height:40px">Subir imagen o video</button>
             <input type="file" id="archivoLogo" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,video/mp4,video/webm,video/quicktime" hidden>
@@ -118,7 +119,7 @@
           <label class="deslizador">Opacidad <input type="range" id="logoOpac" min="10" max="100" step="5"><output id="logoOpacV"></output></label>
           <label class="deslizador">Tamaño <input type="range" id="logoTam" min="3" max="30" step="1"><output id="logoTamV"></output></label>
         </section>
-        <section class="c">
+        <section class="c panel" data-panel="celulares">
           <div class="cab"><h2>Celulares conectados por SRT</h2></div>
           <div id="listaSrt" class="nota" style="margin:0">Agrega un celular con Añadir → Celular y aquí verás la dirección que debes poner en la app.</div>
         </section>

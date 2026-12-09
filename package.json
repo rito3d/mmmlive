@@ -1,7 +1,7 @@
 {
   "name": "mmmlive",
   "productName": "MMMlive",
-  "version": "0.7.4",
+  "version": "0.7.5",
   "description": "MMMlive - Transmisión en vivo de la iglesia",
   "author": "Iglesia MMM",
   "main": "programa.js",

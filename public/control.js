@@ -257,7 +257,7 @@
   async function pintarMonitor(id, escena, ancho, textoVacio) {
     const p = $(id), img = p.querySelector('img'), sin = p.querySelector('.sin');
     const medio = (E.medios || []).find(m => m.escena === escena && m.tipo === 'video');
-    let video = p.querySelector('video');
+    let video = p.querySelector('video:not(.nuevo)');
     if (medio && escena !== E.obs.programa) {
       const src = '/medios/' + encodeURIComponent(medio.archivo);
       if (!video) { video = document.createElement('video'); video.muted = true; video.loop = true; video.autoplay = true; video.playsInline = true; p.insertBefore(video, sin); }
@@ -271,10 +271,35 @@
     if (bien) sin.hidden = true;
     else { img.hidden = true; sin.textContent = E.obs.conectado ? `Sin imagen de «${escena}»` : 'Esperando al motor de video…'; sin.hidden = false; }
   }
+  // Al cambiar lo que está al aire, la ventana Al aire pasa suave de la imagen anterior a la nueva
+  // (con transparencia, sin negro): empieza con lo último que se veía en Próxima y se funde.
+  let aireAnterior = null, aireGracia = 0;
+  function fundirAire() {
+    const p = $('monAire'), prev = $('monPrevia'), dur = +((E.ajustes || {}).duracion) || 1000;
+    p.querySelectorAll('.capa-fundido').forEach(c => c.remove());
+    const viejo = p.querySelector('img');
+    if (viejo && !viejo.hidden && viejo.src) {
+      const capa = viejo.cloneNode(); capa.className = 'capa-fundido'; capa.removeAttribute('hidden');
+      capa.style.animationDuration = dur + 'ms';
+      p.appendChild(capa);
+      capa.addEventListener('animationend', () => capa.remove());
+    }
+    // lo nuevo: lo que estaba en Próxima (foto o video desde el archivo), mientras el motor empieza a mandar imágenes
+    const pv = prev.querySelector('video'), pi = prev.querySelector('img');
+    p.querySelectorAll('video.nuevo').forEach(v => v.remove());
+    if (pv && pv.src) {
+      const v = document.createElement('video'); v.className = 'nuevo'; v.muted = true; v.loop = true; v.playsInline = true;
+      v.src = pv.src; v.currentTime = pv.currentTime || 0; v.play().catch(() => {});
+      p.insertBefore(v, p.querySelector('.sin')); if (viejo) viejo.hidden = true;
+    } else if (pi && !pi.hidden && pi.src && viejo) { viejo.src = pi.src; viejo.hidden = false; p.querySelector('.sin').hidden = true; }
+    aireGracia = Date.now() + dur + 900;
+  }
   async function bucleMonitores() {
+    if (E.obs.programa !== aireAnterior) { if (aireAnterior !== null && E.obs.programa) fundirAire(); aireAnterior = E.obs.programa; }
+    if (Date.now() > aireGracia) $('monAire').querySelectorAll('video.nuevo').forEach(v => v.remove());
     if (!document.hidden) await Promise.all([
       pintarMonitor('monPrevia', E.obs.previa, 480, 'Toca una escena para prepararla'),
-      pintarMonitor('monAire', E.obs.programa, 640, 'Sin imagen')
+      Date.now() < aireGracia ? null : pintarMonitor('monAire', E.obs.programa, 640, 'Sin imagen')
     ]);
     // ~12 imágenes por segundo: se ve casi como video (si OBS está desconectado, espera más)
     setTimeout(bucleMonitores, E.obs.conectado ? 40 : 1000);
@@ -464,6 +489,99 @@
     b.classList.remove('disparo'); void b.offsetWidth; b.classList.add('disparo');
   }));
 
+  // ---------- ventanas acoplables (todo menos lo de arriba: pantallas, audio y transiciones) ----------
+  // Se arrastran por el título a otro lugar o a la otra columna, se pliegan con «–», se cambia su alto
+  // tirando del borde de abajo y el ancho de la columna derecha con la raya del medio. Se recuerda en cada PC o tableta.
+  const DISPOSICION = 'mmmlive.paneles';
+  const leerDisp = () => { try { return JSON.parse(localStorage.getItem(DISPOSICION)) || {}; } catch { return {}; } };
+  function guardarDisp() {
+    const d = { docks: {}, alto: {}, plegado: [], ancho: parseInt($('vistaVivo').style.getPropertyValue('--ancho-der')) || null };
+    document.querySelectorAll('[data-dock]').forEach(k => { d.docks[k.dataset.dock] = [...k.querySelectorAll(':scope > .panel')].map(p => p.dataset.panel); });
+    document.querySelectorAll('.panel').forEach(p => {
+      if (p.style.height) d.alto[p.dataset.panel] = parseInt(p.style.height);
+      if (p.classList.contains('plegado')) d.plegado.push(p.dataset.panel);
+    });
+    try { localStorage.setItem(DISPOSICION, JSON.stringify(d)); } catch {}
+    pedirAjuste();
+  }
+  function prepararPaneles() {
+    const d = leerDisp();
+    const porId = Object.fromEntries([...document.querySelectorAll('.panel')].map(p => [p.dataset.panel, p]));
+    for (const [dock, lista] of Object.entries(d.docks || {})) {
+      const k = document.querySelector(`[data-dock="${dock}"]`); if (!k) continue;
+      lista.forEach(id => { if (porId[id]) k.appendChild(porId[id]); });
+    }
+    if (d.ancho) $('vistaVivo').style.setProperty('--ancho-der', d.ancho + 'px');
+    Object.values(porId).forEach(p => {
+      const cab = p.querySelector('.cab'), h2 = cab.querySelector('h2');
+      const asa = document.createElement('button');
+      asa.className = 'asa'; asa.type = 'button'; asa.title = 'Arrastra para mover esta ventana';
+      asa.setAttribute('aria-label', 'Mover la ventana ' + h2.textContent);
+      asa.innerHTML = '<svg viewBox="0 0 12 18" width="9" height="14" aria-hidden="true"><g fill="currentColor"><circle cx="3" cy="3" r="1.6"/><circle cx="9" cy="3" r="1.6"/><circle cx="3" cy="9" r="1.6"/><circle cx="9" cy="9" r="1.6"/><circle cx="3" cy="15" r="1.6"/><circle cx="9" cy="15" r="1.6"/></g></svg>';
+      cab.insertBefore(asa, h2);
+      const plegar = document.createElement('button');
+      plegar.className = 'plegar'; plegar.type = 'button';
+      cab.appendChild(plegar);
+      const ponerPlegado = si => { p.classList.toggle('plegado', si); plegar.textContent = si ? '+' : '–'; plegar.title = si ? 'Abrir' : 'Achicar';
+        plegar.setAttribute('aria-label', (si ? 'Abrir ' : 'Achicar ') + h2.textContent); plegar.setAttribute('aria-expanded', String(!si)); };
+      ponerPlegado((d.plegado || []).includes(p.dataset.panel));
+      plegar.onclick = () => { ponerPlegado(!p.classList.contains('plegado')); guardarDisp(); };
+      if (d.alto && d.alto[p.dataset.panel]) p.style.height = d.alto[p.dataset.panel] + 'px';
+      // cambiar el alto: tirar del borde de abajo; doble clic = alto automático
+      const tir = document.createElement('div');
+      tir.className = 'tirador'; tir.title = 'Arrastra para cambiar el alto · doble clic: automático';
+      p.appendChild(tir);
+      tir.onpointerdown = e => {
+        e.preventDefault(); tir.setPointerCapture(e.pointerId);
+        const y0 = e.clientY, h0 = p.offsetHeight, z = parseFloat($('vistaVivo').style.zoom) || 1;
+        tir.onpointermove = ev => { p.style.height = Math.max(70, h0 + (ev.clientY - y0) / z) + 'px'; };
+        tir.onpointerup = tir.onpointercancel = () => { tir.onpointermove = null; guardarDisp(); };
+      };
+      tir.ondblclick = () => { p.style.height = ''; guardarDisp(); };
+      // mover: arrastrar por el asa ⠿
+      asa.onpointerdown = e => {
+        e.preventDefault(); asa.setPointerCapture(e.pointerId);
+        const marca = document.createElement('div'); marca.className = 'hueco';
+        marca.style.height = p.offsetHeight + 'px';
+        const r = p.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+        p.parentNode.insertBefore(marca, p);
+        p.classList.add('volando'); p.style.width = r.width + 'px';
+        const mover = ev => {
+          p.style.left = (ev.clientX - dx) + 'px'; p.style.top = (ev.clientY - dy) + 'px';
+          p.style.visibility = 'hidden'; const bajo = document.elementFromPoint(ev.clientX, ev.clientY); p.style.visibility = '';
+          const dock = bajo && bajo.closest('[data-dock]'); if (!dock) return;
+          const otros = [...dock.querySelectorAll(':scope > .panel:not(.volando)')];
+          const antes = otros.find(o => { const b = o.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; });
+          if (antes) { if (marca.nextSibling !== antes) dock.insertBefore(marca, antes); }
+          else if (dock.lastElementChild !== marca) dock.appendChild(marca);
+        };
+        mover(e);
+        asa.onpointermove = mover;
+        asa.onpointerup = asa.onpointercancel = () => {
+          asa.onpointermove = null;
+          marca.replaceWith(p);
+          p.classList.remove('volando'); p.style.left = p.style.top = p.style.width = '';
+          guardarDisp();
+        };
+      };
+    });
+    // ancho de la columna derecha
+    const div = $('divisor');
+    div.onpointerdown = e => {
+      e.preventDefault(); div.setPointerCapture(e.pointerId);
+      const g = $('vistaVivo'), x0 = e.clientX, z = parseFloat(g.style.zoom) || 1;
+      const w0 = document.querySelector('[data-dock="der"]').offsetWidth;
+      div.onpointermove = ev => g.style.setProperty('--ancho-der', Math.max(240, Math.min(620, w0 - (ev.clientX - x0) / z)) + 'px');
+      div.onpointerup = div.onpointercancel = () => { div.onpointermove = null; guardarDisp(); };
+    };
+    div.ondblclick = () => { $('vistaVivo').style.removeProperty('--ancho-der'); guardarDisp(); };
+    div.onkeydown = e => {
+      const paso = { ArrowLeft: 20, ArrowRight: -20 }[e.key]; if (!paso) return;
+      const g = $('vistaVivo'), w = document.querySelector('[data-dock="der"]').offsetWidth;
+      g.style.setProperty('--ancho-der', Math.max(240, Math.min(620, w + paso)) + 'px'); guardarDisp();
+    };
+  }
+
   // ---------- todo cabe en la ventana ----------
   // Si el contenido no entra, se achica un poco toda la zona de abajo (zoom) en vez de mostrar barras para subir y bajar.
   let ajusteEspera = null;
@@ -483,11 +601,13 @@
       if (r <= 1.002 || z <= 0.6) break;
       z = Math.max(0.6, z / Math.min(r, 1.15) - 0.005); g.style.zoom = String(z.toFixed(3));
     }
+    g.querySelectorAll(':scope > .col').forEach(c => { c.scrollTop = 0; });
   }
   const pedirAjuste = () => { clearTimeout(ajusteEspera); ajusteEspera = setTimeout(ajustarAlto, 120); };
   window.addEventListener('resize', pedirAjuste);
   new MutationObserver(pedirAjuste).observe($('vistaVivo'), { childList: true, subtree: true });
   document.fonts && document.fonts.ready.then(pedirAjuste);
+  prepararPaneles();
   pedirAjuste();
 
   // ---------- clics ----------
