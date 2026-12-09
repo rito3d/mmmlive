@@ -630,3 +630,16 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .stat-b small { font-size: 10px; color: var(--tenue); line-height: 1; }
 .stat-b.on .redondo { color: #ff3b30; box-shadow: 0 0 0 1px rgba(255,59,48,.8), 0 0 0 2px rgba(255,255,255,.9), 0 0 10px rgba(255,80,50,.45), inset 0 2px 2px #fff; }
 .stat-b.on strong { color: #d92d20; }
+
+/* 0.7.8: la barra del video va en la columna del medio (no encima de Al aire) */
+.centro .ctl-video { position: static; transform: none; left: auto; bottom: auto; width: auto; flex: none; opacity: 1; padding: 7px 7px 8px; gap: 6px; border-radius: 14px;
+  background: linear-gradient(145deg, #f2f3f7, #e6e8ee); backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: inset 2px 2px 5px rgba(150,156,175,.45), inset -2px -2px 5px rgba(255,255,255,.95); }
+.centro .ctl-tiempo { gap: 5px; font-size: 10px; }
+.centro .ctl-tiempo span { min-width: 26px; }
+.centro .ctl-botones { gap: 5px; }
+.centro .ctl { width: 30px; height: 28px; border-radius: 9px; box-shadow: 3px 3px 6px rgba(140,148,170,.5), -3px -3px 6px rgba(255,255,255,.95), inset 0 1px 0 rgba(255,255,255,.9); }
+.centro .ctl.grande { width: 38px; }
+.centro .ctl svg { width: 13px; height: 13px; }
+.centro .ctl.grande svg { width: 15px; height: 15px; }
+.centro .ctl:active, .centro .ctl.apretado { box-shadow: inset 2px 2px 5px rgba(140,148,170,.55), inset -2px -2px 5px rgba(255,255,255,.95); }
