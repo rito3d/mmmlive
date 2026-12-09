@@ -152,7 +152,7 @@
             <button class="mas" data-opciones="${n}" aria-label="Opciones de ${n}" title="Opciones">⋯</button>
             ${(bs => bs.length ? `<div class="arco"><button class="mango" data-arco aria-label="Banners y logo de ${n}" aria-expanded="false" title="Banners y logo"><i></i><i></i><i></i><b></b></button>${bs.map((x, k) => `<button class="gb" data-egraf="${esc(x.id)}" data-eesc="${n}" title="${esc(x.titulo)}" aria-label="${esc(x.titulo)}" tabindex="-1">${x.txt}</button>`).join('')}${bs.length > ARCO_MAX ? '<button class="gb sig" data-arcosig tabindex="-1" aria-label="Ver más banners" title="Más">→</button>' : ''}</div>` : '')(botonesGraficos(c.nombre))}
           </div>
-          <div class="nom"><span title="${n}">${n}</span><small></small></div>
+          <div class="nom"><span title="${n}">${n}</span><i class="foco" aria-hidden="true"><b></b></i><small class="sr"></small></div>
         </div>`;
       }).join('');
     }
@@ -160,6 +160,7 @@
       const n = d.dataset.nombre, aire = n === o.programa, prox = !aire && n === o.previa;
       d.classList.toggle('aire', aire); d.classList.toggle('prox', prox);
       d.querySelector('small').textContent = aire ? 'Al aire' : prox ? 'Próxima' : '';
+      d.querySelector('.foco').title = aire ? 'Al aire' : prox ? 'Próxima' : 'Apagada';
       const act = grafEscena(n).activos;
       d.querySelectorAll('.gb[data-egraf]').forEach(b => { const si = act.includes(b.dataset.egraf); b.classList.toggle('on', si); b.setAttribute('aria-pressed', String(si)); });
       const m = d.querySelector('.mango');
