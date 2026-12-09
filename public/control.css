@@ -665,3 +665,26 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .dest.conectando .pto { background: #f59e0b; }
 .dest.error .pto { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
 .dest.error { color: #b42318; }
+
+/* 0.7.9: plataformas en la ventana Transmisión, con interruptor (referencia: interruptor gris / verde con bola blanca y sombra) */
+.destinos-vivo { display: flex; flex-direction: column; gap: 6px; flex-wrap: nowrap; }
+.dest-fila { display: flex; align-items: center; gap: 9px; padding: 5px 6px 5px 6px; border-radius: 14px; background: linear-gradient(145deg, #fbfbfd, #eff1f5);
+  box-shadow: 2px 2px 6px rgba(150,156,175,.3), -2px -2px 6px rgba(255,255,255,.9); transition: opacity .25s; }
+.dest-fila.apagado { opacity: .62; }
+.dest-fila .plat-ico { width: 26px; height: 26px; border-radius: 8px; }
+.dest-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dest-txt b { font: 600 13px/1.2 Outfit, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: text; }
+.dest-txt small { font-size: 10.5px; color: var(--tenue); }
+.dest-fila.ok .dest-txt small { color: #16a34a; font-weight: 600; }
+.dest-fila.conectando .dest-txt small { color: #d97706; }
+.dest-fila.error .dest-txt small { color: #dc2626; font-weight: 600; }
+.dest-fila .nom-input { height: 24px; font-size: 12px; }
+.sw-plat { position: relative; flex: none; width: 42px; height: 22px; margin-right: 6px; padding: 0; border: 0; border-radius: 11px; background: #d3d5da;
+  box-shadow: inset 0 2px 3px rgba(0,0,0,.18); transition: background .3s; overflow: visible; }
+.sw-plat:hover:not(:disabled) { transform: none; }
+.sw-plat i { position: absolute; top: -3px; left: -3px; width: 28px; height: 28px; border-radius: 50%; background: #fff;
+  box-shadow: 2px 5px 7px rgba(0,0,0,.28), 0 1px 2px rgba(0,0,0,.2); transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+.sw-plat[aria-checked="true"] { background: #4fbf7a; box-shadow: inset 0 2px 3px rgba(0,80,30,.25); }
+.sw-plat[aria-checked="true"] i { transform: translateX(20px); }
+.sw-plat:disabled { opacity: .6; cursor: not-allowed; }
+.dest-fila.ok .sw-plat[aria-checked="true"] { box-shadow: inset 0 2px 3px rgba(0,80,30,.25), 0 0 8px rgba(79,191,122,.6); }

@@ -120,7 +120,7 @@ function estadoCompleto() {
   return { arranque: arr.estado || '', progreso: arr.progreso || 0, obs: obs.estado, graficos, medios: ajustes.medios,
     ajustes: { obsUrl: ajustes.obsUrl, hayClave: !!ajustes.obsClave, duracion: ajustes.duracion, obsAuto: ajustes.obsAuto !== false, motor: ajustes.motor || 'mmmlive',
       emision: { servicio: em.servicio || 'youtube', servidor: em.servidor || '', hayClave: !!em.clave }, audioApodos: ajustes.audioApodos || {}, musicas: (ajustes.musicas || []).map(m => m.nombre),
-      destinos: (ajustes.destinos || []).map(d => ({ id: d.id, plataforma: d.plataforma, servidor: d.servidor || '', activo: !!d.activo, hayClave: !!d.clave })) },
+      destinos: (ajustes.destinos || []).map(d => ({ id: d.id, plataforma: d.plataforma, nombre: d.nombre || '', servidor: d.servidor || '', activo: !!d.activo, hayClave: !!d.clave })) },
     plataformas: PLATAFORMAS, reemision: reemisor.estado,
     red: red(), version: VERSION };
 }
@@ -244,6 +244,19 @@ async function accion(a) {
       const m = ['mmmlive', 'obs', 'mano'].includes(a.motor) ? a.motor : 'mmmlive';
       guardarAjustes({ motor: m === 'obs' ? 'obs' : 'mmmlive', obsAuto: m !== 'mano' }); return {};
     }
+    case 'destinoCambio': {   // desde la ventana principal: prender/apagar una plataforma o cambiarle el nombre
+      const d = (ajustes.destinos || []).find(x => x.id === a.id); if (!d) throw new Error('Esa plataforma ya no existe.');
+      if ('activo' in a) {
+        if (obs.estado.vivo) throw new Error('Para prender o apagar una plataforma, primero apaga la transmisión.');
+        d.activo = !!a.activo;
+      }
+      if ('nombre' in a) d.nombre = limpio(a.nombre, 40);
+      const ef = emisionEfectiva();
+      guardarAjustes({ destinos: ajustes.destinos, emision: ef || {} });
+      if (ef && obs.estado.conectado) await obs.ponerEmision(ef).catch(() => {});
+      if (destinosActivos().length >= 2 && !reemisor.hayFfmpeg()) reemisor.descargar().catch(() => {});
+      enviar('todo', estadoCompleto()); return {};
+    }
     case 'destinos': {   // las plataformas a las que se transmite (pueden ser varias a la vez)
       if (obs.estado.vivo) throw new Error('Apaga la transmisión antes de cambiar las plataformas.');
       const antes = Object.fromEntries((ajustes.destinos || []).map(d => [d.id, d]));
@@ -251,7 +264,7 @@ async function accion(a) {
         const id = limpio(d.id, 20) || ('d' + Date.now().toString(36) + i);
         const plataforma = PLATAFORMAS[d.plataforma] ? d.plataforma : 'otro';
         const clave = d.clave ? limpio(d.clave, 300) : ((antes[id] || {}).clave || '');
-        return { id, plataforma, servidor: PLATAFORMAS[plataforma].servidor ? '' : limpio(d.servidor, 300), clave, activo: d.activo !== false };
+        return { id, plataforma, nombre: limpio(d.nombre == null ? ((antes[id] || {}).nombre || '') : d.nombre, 40), servidor: PLATAFORMAS[plataforma].servidor ? '' : limpio(d.servidor, 300), clave, activo: d.activo !== false };
       });
       const ef = (() => { ajustes.destinos = lista; return emisionEfectiva(); })();
       guardarAjustes({ destinos: lista, emision: ef || {} });

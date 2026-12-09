@@ -911,6 +911,7 @@
         <button type="button" class="interruptor" data-campo="activo" aria-pressed="${!!d.activo}" aria-label="Transmitir a ${esc((P[d.plataforma] || {}).nombre || '')}" title="${d.activo ? 'Se transmite aquí' : 'Apagada'}"></button>
         <button type="button" class="plat-quitar" data-campo="quitar" aria-label="Quitar esta plataforma" title="Quitar">×</button>
       </div>
+      <input type="text" data-campo="nombre" maxlength="40" placeholder="Nombre (opcional), p. ej. «Facebook de la iglesia»" value="${esc(d.nombre || '')}">
       ${nec ? `<input type="text" data-campo="servidor" placeholder="Dirección del servidor (rtmp://… o rtmps://…)" value="${esc(d.servidor || '')}">` : ''}
       <input type="password" data-campo="clave" autocomplete="off" placeholder="${d.hayClave ? 'Clave guardada (escribe otra para cambiarla)' : 'Clave de transmisión'}" value="${esc(d.clave || '')}">
     </div>`;
@@ -937,16 +938,39 @@
     borrador.push({ id: '', plataforma: sig, servidor: '', clave: '', activo: true }); pintarDestinos();
   };
   // en la ventana Transmisión: a qué plataformas sale y cómo va cada una
+  const nombreDestino = d => d.nombre || ((E.plataformas || {})[d.plataforma] || {}).nombre || 'Otro';
   function pintarDestinosVivo() {
-    const P = E.plataformas || {}, act = ((E.ajustes || {}).destinos || []).filter(d => d.activo && d.hayClave);
-    const r = E.reemision || {}, vivo = E.obs.vivo;
-    $('destinosVivo').innerHTML = act.length ? act.map(d => {
-      const st = !vivo ? 'apagado' : act.length < 2 ? 'ok' : (r.destinos || {})[d.id] || 'conectando';
-      const txt = { apagado: 'Lista', ok: 'Enviando', conectando: 'Conectando…', error: 'Error' }[st];
-      return `<span class="dest ${st}" title="${esc((P[d.plataforma] || {}).nombre || '')}: ${txt}">${insigniaPlat(d.plataforma)}<b>${esc((P[d.plataforma] || {}).nombre || 'Otro')}</b><i class="pto"></i></span>`;
-    }).join('') + (r.descarga != null ? `<span class="nota" style="margin:0">Preparando: ${r.descarga} %</span>` : '')
-      : '<span class="nota" style="margin:0">Sin plataformas: ponlas en Ajustes.</span>';
+    const lista = ((E.ajustes || {}).destinos || []).filter(d => d.hayClave), r = E.reemision || {}, vivo = E.obs.vivo;
+    const nAct = lista.filter(d => d.activo).length;
+    const cont = $('destinosVivo');
+    if (cont.querySelector('.nom-input')) return;   // no repintar mientras se escribe un nombre
+    cont.innerHTML = lista.length ? lista.map(d => {
+      const st = !d.activo ? 'apagado' : !vivo ? 'lista' : nAct < 2 ? 'ok' : (r.destinos || {})[d.id] || 'conectando';
+      const txt = { apagado: 'Apagada', lista: 'Lista para transmitir', ok: 'Enviando', conectando: 'Conectando…', error: 'No conecta' }[st];
+      return `<div class="dest-fila ${st}" data-dest="${esc(d.id)}">${insigniaPlat(d.plataforma)}
+        <div class="dest-txt"><b title="Doble clic para cambiar el nombre">${esc(nombreDestino(d))}</b><small>${txt}</small></div>
+        <button type="button" class="sw-plat" role="switch" aria-checked="${!!d.activo}" aria-label="Transmitir a ${esc(nombreDestino(d))}" data-destsw="${esc(d.id)}"${vivo ? ' disabled title="Apaga la transmisión para cambiar"' : ''}><i></i></button>
+      </div>`;
+    }).join('') + (r.descarga != null ? `<p class="nota" style="margin:2px 0 0">Preparando para varias plataformas: ${r.descarga} %</p>` : '')
+      : '<p class="nota" style="margin:0">Pon la clave de cada plataforma en Ajustes y aparecerán aquí.</p>';
   }
+  $('destinosVivo').addEventListener('click', e => {
+    const b = e.target.closest('[data-destsw]'); if (!b || b.disabled) return;
+    const d = ((E.ajustes || {}).destinos || []).find(x => x.id === b.dataset.destsw); if (!d) return;
+    b.setAttribute('aria-checked', String(!d.activo)); b.closest('.dest-fila').classList.toggle('apagado', d.activo);
+    accion({ tipo: 'destinoCambio', id: d.id, activo: !d.activo }).catch(() => pintarDestinosVivo());
+  });
+  $('destinosVivo').addEventListener('dblclick', e => {
+    const bt = e.target.closest('.dest-txt b'); if (!bt) return;
+    const id = bt.closest('.dest-fila').dataset.dest, d = ((E.ajustes || {}).destinos || []).find(x => x.id === id); if (!d) return;
+    const inp = document.createElement('input'); inp.className = 'apodo-input nom-input'; inp.maxLength = 40; inp.value = nombreDestino(d);
+    inp.setAttribute('aria-label', 'Nombre de la plataforma'); bt.replaceWith(inp); inp.focus(); inp.select();
+    let hecho = false;
+    const fin = guardar => { if (hecho) return; hecho = true; const v = inp.value.trim(); inp.remove();
+      if (guardar && v !== nombreDestino(d)) accion({ tipo: 'destinoCambio', id, nombre: v }).catch(() => {}); pintarDestinosVivo(); };
+    inp.onkeydown = ev => { if (ev.key === 'Enter') fin(true); if (ev.key === 'Escape') fin(false); };
+    inp.onblur = () => fin(true);
+  });
   $('navAjustes').onclick = () => {
     borrador = ((E.ajustes || {}).destinos || []).map(d => ({ ...d, clave: '' }));
     if (!borrador.length) borrador.push({ id: '', plataforma: 'youtube', servidor: '', clave: '', activo: true });
