@@ -76,9 +76,9 @@
 
     // transmisión
     $('statVivo').textContent = o.vivo ? 'En vivo' : 'Apagada';
-    $('statVivo').style.color = o.vivo ? 'var(--rojo)' : '';
     $('statTiempo').textContent = (o.tiempo || '0:00:00').slice(0, 8);
     $('statGrabar').textContent = o.grabando ? 'Sí' : 'No';
+    $('botVivo').classList.toggle('on', !!o.vivo); $('botGrabar').classList.toggle('on', !!o.grabando);
 
     // duración
     document.querySelectorAll('[data-dur]').forEach(b => b.classList.toggle('sel', +b.dataset.dur === +(E.ajustes.duracion || 1000)));

@@ -619,3 +619,14 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
   box-shadow: 0 0 0 2px rgba(255,59,48,.85), 0 0 12px 3px rgba(255,80,50,.75); animation: numParpadea 1s ease-in-out infinite; }
 @keyframes numParpadea { 0%, 100% { opacity: 1; } 50% { opacity: .1; } }
 .escena .nom span { cursor: text; } .nom-input { height: 24px; font-size: 12px; flex: 1; min-width: 0; }
+
+/* 0.7.7: Transmisión en pequeño — botones redondos blancos al ras con anillo fino marcado (referencia del usuario) */
+.stats.chicos { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; }
+.stat-b { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; text-align: center; }
+.stat-b .redondo { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #9ea3b3;
+  background: linear-gradient(160deg, #ffffff, #f0f1f4);
+  box-shadow: 0 0 0 1px rgba(60,64,80,.55), 0 0 0 2px rgba(255,255,255,.9), 0 3px 6px rgba(40,50,80,.18), inset 0 -2px 3px rgba(0,0,0,.05), inset 0 2px 2px #fff; transition: color .3s, box-shadow .3s; }
+.stat-b strong { font: 600 12px/1.1 Outfit, sans-serif; color: var(--tinta); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-b small { font-size: 10px; color: var(--tenue); line-height: 1; }
+.stat-b.on .redondo { color: #ff3b30; box-shadow: 0 0 0 1px rgba(255,59,48,.8), 0 0 0 2px rgba(255,255,255,.9), 0 0 10px rgba(255,80,50,.45), inset 0 2px 2px #fff; }
+.stat-b.on strong { color: #d92d20; }
