@@ -204,7 +204,7 @@ async function accion(a) {
       if (graficos.escenas && graficos.escenas[viejo]) { graficos.escenas[nuevo] = graficos.escenas[viejo]; delete graficos.escenas[viejo]; guardarGraficos(); enviar('graficos', graficos); }
       return {};
     }
-    case 'medioControl': await obs.controlMedio(String(a.accion || ''), +a.valor || 0); return {};
+    case 'medioControl': await obs.controlMedio(String(a.accion || ''), +a.valor || 0, a.cual ? limpio(a.cual, 200) : ''); return {};
     case 'quitarEscena': {   // cámara, foto, video o escena suelta
       const nombre = limpio(a.escena, 200);
       const m = ajustes.medios.find(x => x.escena === nombre);

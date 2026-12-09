@@ -28,7 +28,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   const estado = {
     conectado: false, error: '', escenas: [], programa: '', previa: '',
     transiciones: [], audios: [], vivo: false, grabando: false, tiempo: '', lienzo: { ancho: 1920, alto: 1080 },
-    medio: null   // video al aire: { estado: 'play'|'pausa'|'parado'|'fin', pos, dur } en milisegundos
+    medio: null, musica: null,   // video al aire: { estado: 'play'|'pausa'|'parado'|'fin', pos, dur } en milisegundos
   };
   let reintento = null, refrescando = null, leyendoAudio = null, anteriorPrograma = '';
   const avisar = () => { try { alCambio(estado); } catch {} };
@@ -47,6 +47,9 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
       if (em && em.clave) await ponerEmision(em).catch(() => {});
       await refrescar();
       await leerAudio().catch(() => {});
+      // los videos quedan abiertos y listos (antes se abrían recién al salir al aire y tardaban)
+      for (const m of (leerAjustes().medios || []).filter(x => x.tipo === 'video'))
+        await obs.call('SetInputSettings', { inputName: m.fuente, inputSettings: { close_when_inactive: false } }).catch(() => {});
     } catch (e) {
       estado.conectado = false;
       estado.error = mensajeError(e);
@@ -172,21 +175,30 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   // video al aire: cada segundo se lee si está sonando, en qué segundo va y cuánto dura (para los botones play/pausa)
   const videoAlAire = () => { const m = (leerAjustes().medios || []).find(x => x.escena === estado.programa && x.tipo === 'video'); return m && m.fuente; };
   const ESTADOS_MEDIO = { OBS_MEDIA_STATE_PLAYING: 'play', OBS_MEDIA_STATE_PAUSED: 'pausa', OBS_MEDIA_STATE_STOPPED: 'parado', OBS_MEDIA_STATE_ENDED: 'fin', OBS_MEDIA_STATE_OPENING: 'play', OBS_MEDIA_STATE_BUFFERING: 'play' };
+  const musicasDe = () => (leerAjustes().musicas || []).map(m => m.nombre);
+  const leerEstadoFuente = async fuente => {
+    const r = await obs.call('GetMediaInputStatus', { inputName: fuente });
+    return { estado: ESTADOS_MEDIO[r.mediaState] || 'parado', pos: Math.max(0, r.mediaCursor || 0), dur: Math.max(0, r.mediaDuration || 0) };
+  };
   async function leerMedio() {
     const fuente = estado.conectado && videoAlAire();
     let nuevo = null;
-    if (fuente) {
-      try {
-        const r = await obs.call('GetMediaInputStatus', { inputName: fuente });
-        nuevo = { estado: ESTADOS_MEDIO[r.mediaState] || 'parado', pos: Math.max(0, r.mediaCursor || 0), dur: Math.max(0, r.mediaDuration || 0) };
-      } catch {}
+    if (fuente) { try { nuevo = await leerEstadoFuente(fuente); } catch {} }
+    // música o audio de fondo: también se puede pausar, adelantar y retroceder
+    const mus = {};
+    if (estado.conectado) for (const n of musicasDe()) { try { mus[n] = await leerEstadoFuente(n); } catch {} }
+    const musica = Object.keys(mus).length ? mus : null;
+    if (JSON.stringify(nuevo) !== JSON.stringify(estado.medio) || JSON.stringify(musica) !== JSON.stringify(estado.musica)) {
+      estado.medio = nuevo; estado.musica = musica; avisar();
     }
-    if (JSON.stringify(nuevo) !== JSON.stringify(estado.medio)) { estado.medio = nuevo; avisar(); }
   }
   setInterval(() => { leerMedio().catch(() => {}); }, 1000);
-  async function controlMedio(accion, valor) {
+  async function controlMedio(accion, valor, cual) {
     exige();
-    const fuente = videoAlAire(); if (!fuente) throw new Error('No hay ningún video al aire.');
+    const esMusica = cual && musicasDe().includes(cual);
+    const fuente = esMusica ? cual : videoAlAire(); if (!fuente) throw new Error('No hay ningún video al aire.');
+    // al dar play a la música, también deja de estar en silencio
+    if (esMusica && (accion === 'play' || accion === 'reiniciar')) await obs.call('SetInputMute', { inputName: fuente, inputMuted: false }).catch(() => {});
     const A = { play: 'PLAY', pausa: 'PAUSE', reiniciar: 'RESTART', detener: 'STOP' };
     if (A[accion]) await obs.call('TriggerMediaInputAction', { inputName: fuente, mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_' + A[accion] });
     else if (accion === 'saltar') await obs.call('OffsetMediaInputCursor', { inputName: fuente, mediaCursorOffset: Math.round(+valor || 0) });
@@ -317,7 +329,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     const escena = await nombreLibre(String(nombre || 'Video').slice(0, 40));
     const fuente = `${escena} (${tipo === 'video' ? 'video' : 'foto'})`;
     const inputSettings = tipo === 'video'
-      ? { is_local_file: true, local_file: ruta, looping: !!bucle, restart_on_activate: true, close_when_inactive: true, clear_on_media_end: false, hw_decode: true }
+      ? { is_local_file: true, local_file: ruta, looping: !!bucle, restart_on_activate: true, close_when_inactive: false, clear_on_media_end: false, hw_decode: true }
       : { file: ruta };
     await obs.call('CreateScene', { sceneName: escena });
     const { sceneItemId } = await obs.call('CreateInput', { sceneName: escena, inputName: fuente, inputKind: tipo === 'video' ? 'ffmpeg_source' : 'image_source', inputSettings });

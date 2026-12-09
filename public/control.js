@@ -298,7 +298,7 @@
       v.src = pv.src; v.currentTime = pv.currentTime || 0; v.play().catch(() => {});
       p.insertBefore(v, p.querySelector('.sin')); if (viejo) viejo.hidden = true;
     } else if (pi && !pi.hidden && pi.src && viejo) { viejo.src = pi.src; viejo.hidden = false; p.querySelector('.sin').hidden = true; }
-    aireGracia = Date.now() + dur + 900;
+    aireGracia = Date.now() + dur + 250;
   }
   async function bucleMonitores() {
     if (E.obs.programa !== aireAnterior) { if (aireAnterior !== null && E.obs.programa) fundirAire(); aireAnterior = E.obs.programa; }
@@ -512,10 +512,25 @@
   const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
   let vidDato = null, vidCuando = 0;
+  // la barra del centro controla el video al aire o la música de fondo (se elige arriba)
+  let ctlSel = null;
+  function fuentesCtl() {
+    const f = [];
+    if (E.obs.medio) f.push({ id: '__video', txt: 'Video al aire', dato: E.obs.medio });
+    for (const [n, d] of Object.entries(E.obs.musica || {})) f.push({ id: n, txt: apodo(n), dato: d, musica: true });
+    return f;
+  }
   function pintarVideo() {
-    const m = E.obs.medio, c = $('ctlVideo');
-    c.hidden = !m;
-    if (!m) { vidDato = null; return; }
+    const c = $('ctlVideo'), f = fuentesCtl();
+    c.hidden = !f.length;
+    if (!f.length) { vidDato = null; ctlSel = null; return; }
+    // al salir un video al aire se elige solo; si no, queda lo que se eligió
+    if (E.obs.medio && ctlSel !== '__video' && !c.dataset.vioVideo) { ctlSel = '__video'; }
+    c.dataset.vioVideo = E.obs.medio ? '1' : '';
+    if (!f.some(x => x.id === ctlSel)) ctlSel = f[0].id;
+    const sel = f.find(x => x.id === ctlSel), m = sel.dato;
+    $('ctlCab').innerHTML = f.map(x => `<button type="button" class="ctl-fuente${x.id === ctlSel ? ' sel' : ''}" data-ctlsel="${esc(x.id)}" title="${esc(x.txt)}">${x.musica ? '♪' : '▶'} <span>${esc(x.txt)}</span></button>`).join('');
+    $('ctlCab').hidden = f.length < 2 && !sel.musica;
     vidDato = m; vidCuando = Date.now();
     const sonando = m.estado === 'play';
     c.classList.toggle('sonando', sonando);
@@ -523,6 +538,7 @@
     $('vidPlay').classList.toggle('apretado', !sonando);
     reloj();
   }
+  $('ctlCab').addEventListener('click', e => { const b = e.target.closest('[data-ctlsel]'); if (!b) return; ctlSel = b.dataset.ctlsel; pintarVideo(); });
   function reloj() {
     const m = vidDato; if (!m) return;
     const pos = m.estado === 'play' ? Math.min(m.dur || Infinity, m.pos + (Date.now() - vidCuando)) : m.pos;
@@ -535,21 +551,22 @@
   // botones del video: la orden va al motor y el estado vuelve en E.obs.medio
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-vid]'); if (!b) return;
-    const m = E.obs.medio || {}, a = b.dataset.vid;
+    const sel = fuentesCtl().find(x => x.id === ctlSel) || {}, m = sel.dato || {}, a = b.dataset.vid, cual = sel.musica ? sel.id : '';
     const orden = a === 'play' ? (m.estado === 'play' ? 'pausa' : 'play') : (a === 'atras' || a === 'adelante') ? 'saltar' : a;
     const valor = a === 'atras' ? -10000 : a === 'adelante' ? 10000 : 0;
-    accion({ tipo: 'medioControl', accion: orden, valor }).catch(() => {});
+    accion({ tipo: 'medioControl', accion: orden, valor, cual }).catch(() => {});
   });
   // tocar la barra del tiempo lleva el video a ese punto; flechas: 5 s
   $('vidRiel').addEventListener('pointerdown', e => {
-    const m = E.obs.medio; if (!m || !m.dur) return;
+    const sel = fuentesCtl().find(x => x.id === ctlSel) || {}, m = sel.dato; if (!m || !m.dur) return;
     const r = $('vidRiel').getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
     vidDato = { ...m, pos: f * m.dur }; vidCuando = Date.now(); reloj();
-    accion({ tipo: 'medioControl', accion: 'ir', valor: f * m.dur }).catch(() => {});
+    accion({ tipo: 'medioControl', accion: 'ir', valor: f * m.dur, cual: sel.musica ? sel.id : '' }).catch(() => {});
   });
   $('vidRiel').addEventListener('keydown', e => {
     const p = { ArrowLeft: -5000, ArrowRight: 5000 }[e.key]; if (!p) return;
-    e.preventDefault(); accion({ tipo: 'medioControl', accion: 'saltar', valor: p }).catch(() => {});
+    const sel = fuentesCtl().find(x => x.id === ctlSel) || {};
+    e.preventDefault(); accion({ tipo: 'medioControl', accion: 'saltar', valor: p, cual: sel.musica ? sel.id : '' }).catch(() => {});
   });
 
   // doble clic en el nombre de una escena: se cambia ahí mismo (Enter guarda, Esc cancela)

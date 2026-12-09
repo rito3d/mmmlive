@@ -688,3 +688,18 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .sw-plat[aria-checked="true"] i { transform: translateX(20px); }
 .sw-plat:disabled { opacity: .6; cursor: not-allowed; }
 .dest-fila.ok .sw-plat[aria-checked="true"] { box-shadow: inset 0 2px 3px rgba(0,80,30,.25), 0 0 8px rgba(79,191,122,.6); }
+
+/* 0.8.0: la barra del centro también controla la música de fondo; elegir arriba qué se controla */
+.ctl-cab { display: flex; gap: 4px; overflow: hidden; }
+.ctl-cab[hidden] { display: none; }
+.ctl-fuente { flex: 1 1 0; min-width: 0; height: 22px; padding: 0 7px; border: 0; border-radius: 11px; font: 600 10.5px/1 Outfit, sans-serif; color: #7a7f92;
+  background: transparent; display: flex; align-items: center; gap: 4px; justify-content: center; }
+.ctl-fuente span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctl-fuente:hover:not(:disabled) { transform: none; color: #4c5165; }
+.ctl-fuente.sel { color: #7c3aed; background: linear-gradient(145deg, #f7f8fb, #e8eaf0); box-shadow: 2px 2px 4px rgba(140,148,170,.45), -2px -2px 4px rgba(255,255,255,.95); }
+/* duración de la transición: pastillas pequeñas en relieve suave */
+.dur-mini { display: flex; gap: 4px; justify-content: center; flex: none; }
+.dur-mini button { flex: 1; height: 22px; padding: 0; border: 0; border-radius: 11px; font: 600 10.5px/1 Outfit, sans-serif; color: #8a8fa1;
+  background: linear-gradient(145deg, #f3f4f8, #e5e7ed); box-shadow: 2px 2px 4px rgba(150,156,175,.4), -2px -2px 4px rgba(255,255,255,.95); }
+.dur-mini button:hover:not(:disabled) { transform: none; color: #4c5165; }
+.dur-mini button.sel { color: #7c3aed; box-shadow: inset 2px 2px 4px rgba(150,156,175,.5), inset -2px -2px 4px rgba(255,255,255,.95); }

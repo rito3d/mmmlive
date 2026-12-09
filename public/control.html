@@ -60,7 +60,8 @@
           <div class="centro">
             <div class="mon-cab audio-cab"><b>Audio</b><button class="mas-audio" id="btnNuevoAudio" title="Agregar audio" aria-label="Agregar audio">+</button></div>
             <div class="mezclador" id="mezclador"></div>
-            <div class="ctl-video" id="ctlVideo" role="group" aria-label="Controles del video al aire" hidden>
+            <div class="ctl-video" id="ctlVideo" role="group" aria-label="Controles del video y de la música" hidden>
+              <div class="ctl-cab" id="ctlCab"></div>
               <div class="ctl-tiempo"><span id="vidPos">0:00</span><div class="ctl-riel" id="vidRiel" role="slider" tabindex="0" aria-label="Posición del video" aria-valuemin="0" aria-valuemax="100"><i id="vidLleno"></i><b id="vidBola"></b></div><span id="vidDur">0:00</span></div>
               <div class="ctl-botones">
                 <button class="ctl" data-vid="reiniciar" title="Desde el principio" aria-label="Desde el principio"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></button>
@@ -72,6 +73,7 @@
             </div>
             <button class="pildora negro" data-trans="corte" title="Tecla Enter">Corte</button>
             <button class="pildora verde" id="btnTrans" title="Tecla Espacio"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Transición</button>
+            <div class="dur-mini" role="group" aria-label="Duración de la transición"><button data-dur="300" title="Transición rápida">0,3 s</button><button data-dur="600">0,6 s</button><button data-dur="1000">1 s</button><button data-dur="2000">2 s</button></div>
             <button class="pildora cortina" id="btnCortinilla" title="Primero marca una foto o un video como cortinilla">Cortinilla</button>
           </div>
           <div>
