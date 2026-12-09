@@ -353,3 +353,43 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
   .centro .pildora { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- efectos de los botones (0.7.1) ---------- */
+/* onda que sale desde donde se toca */
+.onda { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .28; transform: scale(0); animation: onda .6s var(--suave) forwards; }
+@keyframes onda { to { transform: scale(1); opacity: 0; } }
+/* brillo que cruza los botones principales al pasar el mouse */
+.negro, .verde, .cortina, #btnVivo, .banner .mostrar { position: relative; overflow: hidden; isolation: isolate; }
+.negro::before, .verde::before, .cortina::before, #btnVivo::before, .banner .mostrar::before { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; z-index: -1; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-18deg); transition: left .7s var(--suave); }
+.negro:hover:not(:disabled)::before, .verde:hover:not(:disabled)::before, .cortina:hover:not(:disabled)::before, #btnVivo:hover:not(:disabled)::before, .banner .mostrar:hover::before { left: 120%; }
+.negro:hover:not(:disabled) { box-shadow: 0 14px 28px rgba(20,32,31,.35); }
+.verde:hover:not(:disabled) { box-shadow: 0 12px 26px rgba(11,106,117,.45), 0 0 0 4px rgba(26,163,168,.18); }
+.cortina:hover:not(:disabled) { box-shadow: 0 12px 26px rgba(124,92,240,.45), 0 0 0 4px rgba(124,92,240,.15); }
+.b:active:not(:disabled), .pildora:active:not(:disabled) { transform: scale(.94); }
+/* Corte y Transición: pequeño destello al usarlos */
+.centro .pildora.disparo { animation: disparo .45s var(--suave); }
+@keyframes disparo { 30% { transform: scale(.92); } 60% { transform: scale(1.04); box-shadow: 0 0 0 8px rgba(26,163,168,.25); } }
+/* barra lateral: el ícono se asoma al pasar el mouse */
+.lado .item svg, .lado .sub button svg { transition: transform .3s var(--suave); }
+.lado .item:hover svg { transform: translateX(3px) scale(1.1); }
+.lado .sub button:hover svg { transform: scale(1.15) rotate(-6deg); }
+.lado .marca .logo { transition: background .4s, transform .4s var(--suave); }
+.lado .marca:hover .logo { transform: rotate(-8deg) scale(1.06); }
+/* escenas: se levantan al pasar el mouse; la imagen se acerca un poco */
+.escena { transition: box-shadow .25s, transform .3s var(--suave); }
+.escena:hover { transform: translateY(-3px); }
+.escena .toca img, .escena .toca video { transition: transform .5s var(--suave); }
+.escena:hover .toca img, .escena:hover .toca video { transform: scale(1.05); }
+.escena.aire { animation: alAire .6s var(--suave); }
+@keyframes alAire { 40% { transform: scale(1.04); } }
+.escena .mas { transition: transform .2s var(--suave), background .2s; }
+.escena .mas:hover:not(:disabled) { transform: scale(1.12); background: #fff; }
+/* botoncitos de banners: saltan al prenderse */
+.escena .gb { transition: transform .2s var(--suave), background .2s, color .2s; }
+.escena .gb:hover:not(:disabled) { transform: scale(1.15); }
+.escena .gb.on { animation: salto .4s var(--suave); }
+@keyframes salto { 40% { transform: scale(1.35); } 70% { transform: scale(.92); } }
+/* efecto elegido e interruptores */
+.transiciones [data-efecto].sel, .duracion button.sel, .estilos button.sel, .esquinas button.sel { animation: salto .35s var(--suave); }
+.interruptor:active::after { width: 26px; }

@@ -371,6 +371,26 @@
     es.onerror = () => { es.close(); setTimeout(conectar, 2000); };
   }
 
+  // ---------- efectos: onda al tocar un botón ----------
+  const CON_ONDA = 'button.pildora, button.b, .escena .toca, .lado .sub button, .banner .mostrar';
+  document.addEventListener('pointerdown', e => {
+    const t = e.target.closest(CON_ONDA); if (!t || t.disabled) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const cs = getComputedStyle(t);
+    if (cs.position === 'static') t.style.position = 'relative';
+    t.style.overflow = 'hidden';
+    const r = t.getBoundingClientRect(), d = Math.max(r.width, r.height) * 2.2;
+    const o = document.createElement('span');
+    o.className = 'onda';
+    o.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px`;
+    t.appendChild(o);
+    setTimeout(() => o.remove(), 650);
+  });
+  // destello en Corte y Transición
+  document.querySelectorAll('.centro .pildora').forEach(b => b.addEventListener('click', () => {
+    b.classList.remove('disparo'); void b.offsetWidth; b.classList.add('disparo');
+  }));
+
   // ---------- clics ----------
   document.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
