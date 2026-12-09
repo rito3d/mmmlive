@@ -59,6 +59,7 @@
     document.querySelectorAll('[data-trans], #btnTrans, [data-clase], #anadirMedio, #anadirAudio').forEach(b => b.disabled = !o.conectado);
 
     pintarEscenas();
+    pintarVideo();
     $('statCamaras').textContent = camaras().length;
 
     // celulares SRT
@@ -492,6 +493,67 @@
   document.querySelectorAll('.centro .pildora').forEach(b => b.addEventListener('click', () => {
     b.classList.remove('disparo'); void b.offsetWidth; b.classList.add('disparo');
   }));
+
+  // ---------- controles del video al aire (play, pausa, atrás, adelante, detener) ----------
+  const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+  let vidDato = null, vidCuando = 0;
+  function pintarVideo() {
+    const m = E.obs.medio, c = $('ctlVideo');
+    c.hidden = !m;
+    if (!m) { vidDato = null; return; }
+    vidDato = m; vidCuando = Date.now();
+    const sonando = m.estado === 'play';
+    c.classList.toggle('sonando', sonando);
+    $('vidPlay').setAttribute('aria-label', sonando ? 'Pausa' : 'Play');
+    $('vidPlay').classList.toggle('apretado', !sonando);
+    reloj();
+  }
+  function reloj() {
+    const m = vidDato; if (!m) return;
+    const pos = m.estado === 'play' ? Math.min(m.dur || Infinity, m.pos + (Date.now() - vidCuando)) : m.pos;
+    const f = m.dur ? Math.max(0, Math.min(1, pos / m.dur)) : 0;
+    $('vidPos').textContent = mmss(pos); $('vidDur').textContent = m.dur ? mmss(m.dur) : '–:––';
+    $('vidRiel').style.setProperty('--f', (f * 100).toFixed(2) + '%');
+    $('vidRiel').setAttribute('aria-valuenow', String(Math.round(f * 100)));
+  }
+  setInterval(reloj, 250);
+  // botones del video: la orden va al motor y el estado vuelve en E.obs.medio
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-vid]'); if (!b) return;
+    const m = E.obs.medio || {}, a = b.dataset.vid;
+    const orden = a === 'play' ? (m.estado === 'play' ? 'pausa' : 'play') : (a === 'atras' || a === 'adelante') ? 'saltar' : a;
+    const valor = a === 'atras' ? -10000 : a === 'adelante' ? 10000 : 0;
+    accion({ tipo: 'medioControl', accion: orden, valor }).catch(() => {});
+  });
+  // tocar la barra del tiempo lleva el video a ese punto; flechas: 5 s
+  $('vidRiel').addEventListener('pointerdown', e => {
+    const m = E.obs.medio; if (!m || !m.dur) return;
+    const r = $('vidRiel').getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    vidDato = { ...m, pos: f * m.dur }; vidCuando = Date.now(); reloj();
+    accion({ tipo: 'medioControl', accion: 'ir', valor: f * m.dur }).catch(() => {});
+  });
+  $('vidRiel').addEventListener('keydown', e => {
+    const p = { ArrowLeft: -5000, ArrowRight: 5000 }[e.key]; if (!p) return;
+    e.preventDefault(); accion({ tipo: 'medioControl', accion: 'saltar', valor: p }).catch(() => {});
+  });
+
+  // doble clic en el nombre de una escena: se cambia ahí mismo (Enter guarda, Esc cancela)
+  $('escenas').addEventListener('dblclick', e => {
+    const sp = e.target.closest('.escena .nom span'); if (!sp) return;
+    const d = sp.closest('.escena'), viejo = d.dataset.nombre, inp = document.createElement('input');
+    inp.className = 'apodo-input nom-input'; inp.value = viejo; inp.maxLength = 60; inp.setAttribute('aria-label', 'Nombre de la escena');
+    sp.replaceWith(inp); inp.focus(); inp.select();
+    let hecho = false;
+    const terminar = guardar => {
+      if (hecho) return; hecho = true;
+      const v = inp.value.trim(); inp.replaceWith(sp);
+      if (guardar && v && v !== viejo) accion({ tipo: 'renombrarEscena', escena: viejo, nuevo: v }).catch(() => {});
+    };
+    inp.onkeydown = ev => { if (ev.key === 'Enter') terminar(true); if (ev.key === 'Escape') terminar(false); ev.stopPropagation(); };
+    inp.onblur = () => terminar(true);
+    inp.onclick = ev => ev.stopPropagation();
+  });
 
   // ---------- ventanas acoplables (todo menos lo de arriba: pantallas, audio y transiciones) ----------
   // Se arrastran por el título a otro lugar o a la otra columna, se pliegan con «–», se cambia su alto

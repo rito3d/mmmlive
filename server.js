@@ -151,6 +151,17 @@ async function accion(a) {
     case 'agregarCamara': return obs.agregarCamara(a.clase, limpio(a.nombre, 40));
     case 'elegirAparato': await obs.elegirAparato(limpio(a.fuente, 200), a.propiedad, limpio(a.valor, 500)); return {};
     case 'quitarCamara': await obs.quitarCamara(limpio(a.escena, 200)); return {};
+    case 'renombrarEscena': {
+      const viejo = limpio(a.escena, 200), nuevo = limpio(a.nuevo, 60);
+      if (!nuevo) throw new Error('Escribe un nombre.');
+      await obs.renombrarEscena(viejo, nuevo);
+      let cambio = false;
+      ajustes.medios.forEach(m => { if (m.escena === viejo) { m.escena = nuevo; cambio = true; } });
+      if (cambio) { guardarAjustes({ medios: ajustes.medios }); enviarMedios(); }
+      if (graficos.escenas && graficos.escenas[viejo]) { graficos.escenas[nuevo] = graficos.escenas[viejo]; delete graficos.escenas[viejo]; guardarGraficos(); enviar('graficos', graficos); }
+      return {};
+    }
+    case 'medioControl': await obs.controlMedio(String(a.accion || ''), +a.valor || 0); return {};
     case 'quitarEscena': {   // cámara, foto, video o escena suelta
       const nombre = limpio(a.escena, 200);
       const m = ajustes.medios.find(x => x.escena === nombre);

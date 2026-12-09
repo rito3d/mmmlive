@@ -27,7 +27,8 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   const obs = new OBSWebSocket();
   const estado = {
     conectado: false, error: '', escenas: [], programa: '', previa: '',
-    transiciones: [], audios: [], vivo: false, grabando: false, tiempo: '', lienzo: { ancho: 1920, alto: 1080 }
+    transiciones: [], audios: [], vivo: false, grabando: false, tiempo: '', lienzo: { ancho: 1920, alto: 1080 },
+    medio: null   // video al aire: { estado: 'play'|'pausa'|'parado'|'fin', pos, dur } en milisegundos
   };
   let reintento = null, refrescando = null, leyendoAudio = null, anteriorPrograma = '';
   const avisar = () => { try { alCambio(estado); } catch {} };
@@ -168,6 +169,32 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     try { const s = await obs.call('GetStreamStatus'); estado.tiempo = s.outputTimecode || ''; estado.vivo = !!s.outputActive; avisar(); } catch {}
   }, 1000);
 
+  // video al aire: cada segundo se lee si está sonando, en qué segundo va y cuánto dura (para los botones play/pausa)
+  const videoAlAire = () => { const m = (leerAjustes().medios || []).find(x => x.escena === estado.programa && x.tipo === 'video'); return m && m.fuente; };
+  const ESTADOS_MEDIO = { OBS_MEDIA_STATE_PLAYING: 'play', OBS_MEDIA_STATE_PAUSED: 'pausa', OBS_MEDIA_STATE_STOPPED: 'parado', OBS_MEDIA_STATE_ENDED: 'fin', OBS_MEDIA_STATE_OPENING: 'play', OBS_MEDIA_STATE_BUFFERING: 'play' };
+  async function leerMedio() {
+    const fuente = estado.conectado && videoAlAire();
+    let nuevo = null;
+    if (fuente) {
+      try {
+        const r = await obs.call('GetMediaInputStatus', { inputName: fuente });
+        nuevo = { estado: ESTADOS_MEDIO[r.mediaState] || 'parado', pos: Math.max(0, r.mediaCursor || 0), dur: Math.max(0, r.mediaDuration || 0) };
+      } catch {}
+    }
+    if (JSON.stringify(nuevo) !== JSON.stringify(estado.medio)) { estado.medio = nuevo; avisar(); }
+  }
+  setInterval(() => { leerMedio().catch(() => {}); }, 1000);
+  async function controlMedio(accion, valor) {
+    exige();
+    const fuente = videoAlAire(); if (!fuente) throw new Error('No hay ningún video al aire.');
+    const A = { play: 'PLAY', pausa: 'PAUSE', reiniciar: 'RESTART', detener: 'STOP' };
+    if (A[accion]) await obs.call('TriggerMediaInputAction', { inputName: fuente, mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_' + A[accion] });
+    else if (accion === 'saltar') await obs.call('OffsetMediaInputCursor', { inputName: fuente, mediaCursorOffset: Math.round(+valor || 0) });
+    else if (accion === 'ir') await obs.call('SetMediaInputCursor', { inputName: fuente, mediaCursor: Math.max(0, Math.round(+valor || 0)) });
+    else throw new Error('Acción desconocida.');
+    await leerMedio();
+  }
+
   // ---------- acciones ----------
   const exige = () => { if (!estado.conectado) throw new Error('OBS no está conectado.'); };
 
@@ -263,6 +290,17 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     if (estado.escenas.length <= 1) throw new Error('Es la única escena: no se puede quitar.');
     if ((leerAjustes().camaras || {})[nombre]) return quitarCamara(nombre);
     await obs.call('RemoveScene', { sceneName: nombre });
+    await refrescar();
+  }
+
+  // cambiar el nombre de una escena (también en la lista de cámaras de MMMlive)
+  async function renombrarEscena(viejo, nuevo) {
+    exige();
+    if (!nuevo || nuevo === viejo) return;
+    if (estado.escenas.some(e => e.nombre === nuevo)) throw new Error(`Ya hay una escena que se llama «${nuevo}».`);
+    await obs.call('SetSceneName', { sceneName: viejo, newSceneName: nuevo });
+    const camaras = Object.assign({}, leerAjustes().camaras);
+    if (camaras[viejo]) { camaras[nuevo] = camaras[viejo]; delete camaras[viejo]; guardarAjustes({ camaras }); }
     await refrescar();
   }
 
@@ -399,7 +437,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   }
 
   conectar();
-  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, quitarEscena, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, verAudio, ponerEmision, agregarAudio, quitarAudio, GRAFICOS };
+  return { estado, controlMedio, renombrarEscena, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, quitarEscena, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, verAudio, ponerEmision, agregarAudio, quitarAudio, GRAFICOS };
 }
 
 module.exports = { crearOBS, GRAFICOS, AYUDANTE, TIPOS_TRANSICION };

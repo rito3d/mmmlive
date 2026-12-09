@@ -5,7 +5,7 @@ const st = {
   escenas: ['Escena'], programa: 'Escena', previa: 'Escena', estudio: false,
   inputs: [{ inputName: 'Mic/Aux', inputKind: 'wasapi_input_capture', inputSettings: {} }, { inputName: 'Audio del escritorio', inputKind: 'wasapi_output_capture', inputSettings: {} }], volumen: {}, mudo: {}, items: { Escena: [] },
   transiciones: [{ transitionName: 'Corte', transitionKind: 'cut_transition' }, { transitionName: 'Desvanecer', transitionKind: 'fade_transition' }, { transitionName: 'Barrer', transitionKind: 'swipe_transition' }],
-  transicion: 'Desvanecer', vivo: false, grabando: false, log: []
+  transicion: 'Desvanecer', vivo: false, grabando: false, log: [], medios: {}
 };
 const CON_AUDIO = ['wasapi_input_capture', 'wasapi_output_capture', 'ffmpeg_source', 'dshow_input'];
 const PNG = 'data:image/jpg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=';
@@ -13,10 +13,21 @@ function manejar(tipo, d) {
   st.log.push(tipo);
   switch (tipo) {
     case 'SetStudioModeEnabled': st.estudio = d.studioModeEnabled; return {};
+    case 'GetMediaInputStatus': { const m = st.medios[d.inputName] || (st.medios[d.inputName] = { estado: 'OBS_MEDIA_STATE_PLAYING', pos: 0, dur: 95000, t: Date.now() });
+      if (m.estado === 'OBS_MEDIA_STATE_PLAYING') { m.pos = Math.min(m.dur, m.pos + (Date.now() - m.t)); } m.t = Date.now();
+      return { mediaState: m.estado, mediaCursor: m.pos, mediaDuration: m.dur }; }
+    case 'TriggerMediaInputAction': { manejar('GetMediaInputStatus', d); const m = st.medios[d.inputName], a = d.mediaAction.split('_').pop();
+      if (a === 'PLAY') m.estado = 'OBS_MEDIA_STATE_PLAYING'; if (a === 'PAUSE') m.estado = 'OBS_MEDIA_STATE_PAUSED';
+      if (a === 'RESTART') { m.pos = 0; m.estado = 'OBS_MEDIA_STATE_PLAYING'; } if (a === 'STOP') { m.pos = 0; m.estado = 'OBS_MEDIA_STATE_STOPPED'; } return {}; }
+    case 'OffsetMediaInputCursor': { manejar('GetMediaInputStatus', d); const m = st.medios[d.inputName]; m.pos = Math.max(0, Math.min(m.dur, m.pos + d.mediaCursorOffset)); return {}; }
+    case 'SetMediaInputCursor': { manejar('GetMediaInputStatus', d); st.medios[d.inputName].pos = d.mediaCursor; return {}; }
     case 'GetVideoSettings': return { baseWidth: 1920, baseHeight: 1080 };
     case 'GetInputList': return { inputs: st.inputs.map(i => ({ inputName: i.inputName, inputKind: i.inputKind, unversionedInputKind: i.inputKind })) };
     case 'GetSceneList': return { scenes: st.escenas.slice().reverse().map((n, i) => ({ sceneName: n, sceneIndex: i })), currentProgramSceneName: st.programa, currentPreviewSceneName: st.estudio ? st.previa : null };
     case 'CreateScene': if (st.escenas.includes(d.sceneName)) throw [601, 'existe']; st.escenas.push(d.sceneName); st.items[d.sceneName] = []; return {};
+    case 'SetSceneName': { const i = st.escenas.indexOf(d.sceneName); if (i < 0) throw [600, 'no escena']; st.escenas[i] = d.newSceneName;
+      st.items[d.newSceneName] = st.items[d.sceneName]; delete st.items[d.sceneName];
+      if (st.programa === d.sceneName) st.programa = d.newSceneName; if (st.previa === d.sceneName) st.previa = d.newSceneName; return {}; }
     case 'RemoveScene': st.escenas = st.escenas.filter(n => n !== d.sceneName); return {};
     case 'CreateInput': st.inputs.push(d); evento('InputCreated', { inputName: d.inputName }); st.items[d.sceneName].push(d.inputName); return { inputUuid: 'x', sceneItemId: st.items[d.sceneName].length };
     case 'RemoveInput': st.inputs = st.inputs.filter(i => i.inputName !== d.inputName); evento('InputRemoved', { inputName: d.inputName }); return {};
