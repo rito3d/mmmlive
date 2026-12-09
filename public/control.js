@@ -201,10 +201,11 @@
   let ultimoPuntero = 'mouse';
   document.addEventListener('pointerdown', e => { ultimoPuntero = e.pointerType || 'mouse'; }, true);
   const contEsc = $('escenas');
-  contEsc.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') arco(e.target.closest('.escena'), true); });
+  contEsc.addEventListener('pointerover', e => { const d = e.target.closest('.escena'); if (e.pointerType !== 'touch' && d && !d.dataset.cerradoMano) arco(d, true); });
   contEsc.addEventListener('pointerout', e => {
     if (e.pointerType === 'touch') return;
     const d = e.target.closest('.escena'); if (!d || d.contains(e.relatedTarget)) return;
+    delete d.dataset.cerradoMano;
     cerrarTimers.set(d, setTimeout(() => arco(d, false), 220));
   });
   contEsc.addEventListener('focusin', e => { if (e.target.closest('.arco') && e.target.matches(':focus-visible')) arco(e.target.closest('.escena'), true); });
@@ -621,8 +622,10 @@
       return accion({ tipo: 'previa', escena: n }).catch(() => {});
     }
     if (t.dataset.arco !== undefined) {   // con mouse ya se abrió al pasar por encima: el toque no lo cierra
-      const d = t.closest('.escena');
-      return arco(d, ultimoPuntero !== 'touch' ? true : !d.classList.contains('abierto'));
+      const d = t.closest('.escena'), abrir = !d.classList.contains('abierto');
+      if (!abrir && ultimoPuntero !== 'touch') d.dataset.cerradoMano = '1';   // la × lo cierra; no se vuelve a abrir hasta salir de la escena
+      else delete d.dataset.cerradoMano;
+      return arco(d, abrir);
     }
     if (t.dataset.arcosig !== undefined) { const d = t.closest('.escena'), n = d.querySelectorAll('.gb[data-egraf]').length; d.dataset.pag = (+(d.dataset.pag || 0) + 1) % Math.ceil(n / (ARCO_MAX - 1)); colocarArco(d); return arco(d, true); }
     if (t.dataset.apodo) return editarApodo(t);
