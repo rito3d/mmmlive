@@ -60,6 +60,7 @@
             <div class="mezclador" id="mezclador"></div>
             <button class="pildora negro" data-trans="corte" title="Tecla Enter">Corte</button>
             <button class="pildora verde" id="btnTrans" title="Tecla Espacio"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Transición</button>
+            <button class="pildora cortina" id="btnCortinilla" title="Primero marca una foto o un video como cortinilla">Cortinilla</button>
           </div>
           <div>
             <div class="mon-cab"><b style="color:var(--rojo)">Al aire</b><span id="nomAire"></span></div>
@@ -68,23 +69,12 @@
         </div>
 
         <section class="c">
-          <div class="cab"><h2>Escenas</h2><span class="nota" style="margin:0 auto 0 10px">Toca una para la Próxima y otra vez para sacarla al aire. Pasa el mouse por una escena (en la tableta, toca ☰) y salen sus banners en arco: 1, 2, 3… y M = logo mosca.</span></div>
+          <div class="cab"><h2>Escenas</h2><span class="nota" style="margin:0 auto 0 10px">Un toque: Próxima · otro toque: al aire · mouse encima: sus banners</span></div>
           <div class="escenas" id="escenas"><div class="vacio">Esperando al motor de video…</div></div>
         </section>
 
-        <div class="c transiciones" role="group" aria-label="Efecto de la transición">
-          <span class="nota" style="margin:0 4px 0 6px">Efecto</span>
-          <button class="b pildora" data-efecto="fundido">Fundido</button>
-          <button class="b pildora" data-efecto="barrido">Barrido</button>
-          <button class="b pildora" data-efecto="pagina">Página</button>
-          <button class="pildora cortina" id="btnCortinilla" title="Primero marca una foto o un video como cortinilla">Cortinilla</button>
-          <div class="duracion" role="group" aria-label="Duración">Duración
-            <button class="b" data-dur="500">0,5 s</button><button class="b" data-dur="1000">1 s</button><button class="b" data-dur="2000">2 s</button>
-          </div>
-        </div>
-
         <section class="c">
-          <div class="cab"><h2>Banners de nombre y cargo</h2><button class="enlace" id="btnNuevoBanner">+ Nuevo banner</button></div>
+          <div class="cab"><h2>Banners de nombre y cargo</h2>
           <div class="estilos" role="group" aria-label="Estilo de los banners">
             <button class="b" data-estilo="dorado"><i class="m-dorado"></i>Dorado</button>
             <button class="b" data-estilo="cristal"><i class="m-cristal"></i>Cristal</button>
@@ -92,6 +82,8 @@
             <label class="auto">Se quita solo
               <select id="bannerAuto"><option value="0">Nunca</option><option value="8">8 s</option><option value="15">15 s</option><option value="30">30 s</option></select>
             </label>
+            <button class="enlace" id="btnNuevoBanner">+ Nuevo banner</button>
+          </div>
           </div>
           <div class="banners" id="banners"></div>
         </section>
@@ -100,14 +92,13 @@
       <!-- Derecha: transmisión y logo -->
       <div class="col">
         <section class="c">
-          <div class="cab"><h2>Transmisión</h2></div>
+          <div class="cab"><h2 title="La clave de YouTube o Facebook se pone en Ajustes">Transmisión</h2></div>
           <div class="stats">
             <div class="b stat"><span class="t"><i style="background:var(--g-rosa)"></i>Estado</span><strong id="statVivo">Apagada</strong></div>
             <div class="b stat"><span class="t"><i style="background:var(--g-morado)"></i>Tiempo</span><strong id="statTiempo">0:00:00</strong></div>
             <div class="b stat"><span class="t"><i style="background:var(--g-naranja)"></i>Grabación</span><strong id="statGrabar">No</strong></div>
             <div class="b stat"><span class="t"><i style="background:var(--g-verde)"></i>Cámaras</span><strong id="statCamaras">0</strong></div>
           </div>
-          <p class="nota">La clave de YouTube o Facebook se pone en Ajustes.</p>
         </section>
 
         <section class="c">

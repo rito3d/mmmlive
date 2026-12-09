@@ -439,3 +439,34 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .vivo-sw:disabled .manija { cursor: not-allowed; }
 .vivo-sw:focus-visible { outline: 3px solid var(--acento2); outline-offset: 5px; }
 @media (prefers-reduced-motion: reduce) { .vivo-sw .manija { transition: none; } }
+
+/* 0.7.4: todo cabe en la ventana, sin barras para subir y bajar */
+.cab .estilos { flex: 1; margin: 0 0 0 12px; }
+.cab .estilos button { height: 32px; }
+.cab .estilos .auto select { height: 32px; }
+.col { scrollbar-width: none; }
+.col::-webkit-scrollbar { display: none; }
+
+/* Corte, Transición y Cortinilla con el mismo degradado y relieve del audio (magenta → azul) */
+.centro .pildora { height: 40px; border: 0; color: #fff; font: 700 14px Outfit, sans-serif; letter-spacing: .01em; text-shadow: 0 1px 2px rgba(40,0,60,.35);
+  box-shadow: inset 0 2px 1px rgba(255,255,255,.45), inset 0 -3px 5px rgba(20,0,60,.35), 0 6px 14px rgba(90,40,200,.28), 0 1px 0 5px rgba(255,255,255,.75), 0 0 0 6px rgba(0,0,0,.04); }
+.centro .pildora[data-trans="corte"] { background: linear-gradient(90deg, #e010c8, #a52ee0); }
+.centro #btnTrans { background: linear-gradient(90deg, #7c3aed, #1e78f0); }
+.centro #btnCortinilla { background: linear-gradient(90deg, #e010c8, #7c3aed 50%, #1e78f0); }
+.centro .pildora:hover:not(:disabled) { filter: brightness(1.08) saturate(1.1); box-shadow: inset 0 2px 1px rgba(255,255,255,.45), inset 0 -3px 5px rgba(20,0,60,.35), 0 10px 20px rgba(90,40,200,.38), 0 1px 0 5px rgba(255,255,255,.8), 0 0 0 6px rgba(0,0,0,.04); }
+.centro .pildora:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 3px 6px rgba(20,0,60,.45), 0 2px 6px rgba(90,40,200,.25), 0 1px 0 5px rgba(255,255,255,.75); }
+.centro .pildora:disabled { background: linear-gradient(90deg, #d9d4e4, #cfd8ea); color: #fff; text-shadow: none; box-shadow: inset 0 2px 3px rgba(0,0,0,.12), 0 1px 0 5px rgba(255,255,255,.6); opacity: 1; }
+.centro { gap: 12px; }
+.monitores { margin-left: auto; margin-right: auto; width: 100%; }
+/* filas del audio en una sola línea: nombre y dB a la izquierda, riel al medio, silencio a la derecha */
+.tira { grid-template-columns: 66px minmax(0,1fr) 24px; grid-template-areas: "nom fad mudo" "val fad mudo"; row-gap: 0; padding: 4px 6px 4px 10px; }
+.tira .valor { font-size: 11px; align-self: start; }
+.tira .valor small { font-size: 7px; vertical-align: 3px; }
+.tira-nombre { align-self: end; }
+.tira .fader { height: 30px; margin: 0 2px; }
+.centro .pildora { height: 36px; }
+.centro { gap: 9px; }
+.centro .pildora { height: 32px; font-size: 13px; }
+.centro { gap: 8px; }
+.mezclador { gap: 4px; }
+.centro .mon-cab.audio-cab { margin-bottom: -2px; }

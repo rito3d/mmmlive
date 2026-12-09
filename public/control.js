@@ -461,6 +461,32 @@
     b.classList.remove('disparo'); void b.offsetWidth; b.classList.add('disparo');
   }));
 
+  // ---------- todo cabe en la ventana ----------
+  // Si el contenido no entra, se achica un poco toda la zona de abajo (zoom) en vez de mostrar barras para subir y bajar.
+  let ajusteEspera = null;
+  function ajustarAlto() {
+    const g = $('vistaVivo'); if (!g || g.hidden) return;
+    if (window.innerWidth <= 1180) { g.style.zoom = ''; return; }   // en la tableta la página baja normal
+    let z = 1; g.style.zoom = '1';
+    // primero se achican un poco las ventanas Próxima y Al aire (hasta 85 % del ancho) para no achicar el texto
+    const mon = g.querySelector('.monitores'), col = mon && mon.closest('.col');
+    if (mon) {
+      mon.style.maxWidth = '';
+      const sobra = col.scrollHeight - col.clientHeight, alto = mon.offsetHeight, ancho = mon.offsetWidth;
+      if (sobra > 0 && alto > 0) mon.style.maxWidth = Math.max(ancho * 0.85, ancho * (alto - sobra) / alto) + 'px';
+    }
+    for (let i = 0; i < 10; i++) {
+      const r = Math.max(...[...g.querySelectorAll(':scope > .col')].map(c => c.scrollHeight / Math.max(1, c.clientHeight)));
+      if (r <= 1.002 || z <= 0.6) break;
+      z = Math.max(0.6, z / Math.min(r, 1.15) - 0.005); g.style.zoom = String(z.toFixed(3));
+    }
+  }
+  const pedirAjuste = () => { clearTimeout(ajusteEspera); ajusteEspera = setTimeout(ajustarAlto, 120); };
+  window.addEventListener('resize', pedirAjuste);
+  new MutationObserver(pedirAjuste).observe($('vistaVivo'), { childList: true, subtree: true });
+  document.fonts && document.fonts.ready.then(pedirAjuste);
+  pedirAjuste();
+
   // ---------- clics ----------
   document.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
