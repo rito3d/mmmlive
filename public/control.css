@@ -643,3 +643,25 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .centro .ctl svg { width: 13px; height: 13px; }
 .centro .ctl.grande svg { width: 15px; height: 15px; }
 .centro .ctl:active, .centro .ctl.apretado { box-shadow: inset 2px 2px 5px rgba(140,148,170,.55), inset -2px -2px 5px rgba(255,255,255,.95); }
+
+/* 0.7.8: varias plataformas a la vez */
+.plat-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.plataformas { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-height: 46vh; overflow: auto; }
+.plat-fila { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px; border-radius: 16px; background: linear-gradient(145deg, #f6f7fa, #eceef3);
+  box-shadow: 3px 3px 8px rgba(150,156,175,.35), -3px -3px 8px rgba(255,255,255,.9); opacity: .7; transition: opacity .2s; }
+.plat-fila.on { opacity: 1; }
+.plat-linea { display: flex; align-items: center; gap: 8px; }
+.plat-linea select { flex: 1; height: 34px; border-radius: 12px; border: 1px solid rgba(255,255,255,.95); background: #fff; padding: 0 10px; font: 600 13px Outfit, sans-serif; }
+.plat-fila input { height: 34px; border-radius: 12px; border: 1px solid rgba(30,60,70,.14); background: #fff; padding: 0 10px; font-size: 13px; }
+.plat-quitar { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--tenue); font-size: 18px; }
+.plat-ico { flex: none; width: 26px; height: 26px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: #fff; font: 800 13px/1 Outfit, sans-serif; font-style: normal; box-shadow: 0 2px 5px rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.35); }
+.destinos-vivo { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.dest { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; border-radius: 999px; background: linear-gradient(145deg, #fbfbfd, #eef0f4);
+  box-shadow: 2px 2px 5px rgba(150,156,175,.35), -2px -2px 5px rgba(255,255,255,.9); font-size: 11px; }
+.dest .plat-ico { width: 20px; height: 20px; border-radius: 50%; font-size: 10px; }
+.dest b { font-weight: 600; }
+.dest .pto { width: 7px; height: 7px; border-radius: 50%; background: #b9bdc9; font-style: normal; }
+.dest.ok .pto { background: #22c55e; box-shadow: 0 0 6px #22c55e; animation: numParpadea 1.4s ease-in-out infinite; }
+.dest.conectando .pto { background: #f59e0b; }
+.dest.error .pto { background: #ef4444; box-shadow: 0 0 6px #ef4444; }
+.dest.error { color: #b42318; }

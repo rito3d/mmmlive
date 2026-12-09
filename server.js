@@ -56,6 +56,34 @@ function enviar(tipo, datos) {
 }
 setInterval(() => { for (const r of clientes) { try { r.write(': latido\n\n'); } catch {} } }, 25000);
 
+// ---------- varias plataformas a la vez ----------
+const { crearReemisor } = require('./reemisor');
+const PLATAFORMAS = {
+  youtube: { nombre: 'YouTube', servidor: 'rtmp://a.rtmp.youtube.com/live2' },
+  facebook: { nombre: 'Facebook', servidor: 'rtmps://live-api-s.facebook.com:443/rtmp/' },
+  instagram: { nombre: 'Instagram', servidor: '' },   // Instagram da su propio servidor y clave en cada transmisión
+  tiktok: { nombre: 'TikTok', servidor: '' },
+  twitch: { nombre: 'Twitch', servidor: 'rtmp://live.twitch.tv/app' },
+  kick: { nombre: 'Kick', servidor: '' },
+  otro: { nombre: 'Otro', servidor: '' }
+};
+const servidorDe = d => (PLATAFORMAS[d.plataforma] || {}).servidor || d.servidor || '';
+// lo que había antes (una sola plataforma) pasa a ser el primer destino
+if (!Array.isArray(ajustes.destinos)) {
+  const em = ajustes.emision || {};
+  const servicio = em.servicio === 'otro' && /127\.0\.0\.1/.test(em.servidor || '') ? 'youtube' : (em.servicio || 'youtube');
+  ajustes.destinos = em.clave && !/127\.0\.0\.1/.test(em.servidor || '') ? [{ id: 'd1', plataforma: PLATAFORMAS[servicio] ? servicio : 'otro', servidor: em.servidor || '', clave: em.clave, activo: true }] : [];
+}
+const destinosActivos = () => (ajustes.destinos || []).filter(d => d.activo && d.clave && servidorDe(d)).map(d => ({ ...d, servidor: servidorDe(d) }));
+const reemisor = crearReemisor({ alCambio: () => enviar('todo', estadoCompleto()) });
+// a dónde manda el motor: directo a la plataforma (si es una) o a MMMlive para repartir (si son varias)
+function emisionEfectiva() {
+  const act = destinosActivos();
+  if (act.length >= 2) return { servicio: 'otro', servidor: reemisor.LOCAL.servidor, clave: reemisor.LOCAL.clave };
+  if (act.length === 1) return { servicio: 'otro', servidor: act[0].servidor, clave: act[0].clave };
+  return null;
+}
+
 // ---------- OBS ----------
 let ultimoNivel = 0;
 const urlGraficos = () => `http://127.0.0.1:${PUERTO}/grafico.html`;
@@ -91,7 +119,9 @@ function estadoCompleto() {
   const em = ajustes.emision || {};
   return { arranque: arr.estado || '', progreso: arr.progreso || 0, obs: obs.estado, graficos, medios: ajustes.medios,
     ajustes: { obsUrl: ajustes.obsUrl, hayClave: !!ajustes.obsClave, duracion: ajustes.duracion, obsAuto: ajustes.obsAuto !== false, motor: ajustes.motor || 'mmmlive',
-      emision: { servicio: em.servicio || 'youtube', servidor: em.servidor || '', hayClave: !!em.clave }, audioApodos: ajustes.audioApodos || {} },
+      emision: { servicio: em.servicio || 'youtube', servidor: em.servidor || '', hayClave: !!em.clave }, audioApodos: ajustes.audioApodos || {}, musicas: (ajustes.musicas || []).map(m => m.nombre),
+      destinos: (ajustes.destinos || []).map(d => ({ id: d.id, plataforma: d.plataforma, servidor: d.servidor || '', activo: !!d.activo, hayClave: !!d.clave })) },
+    plataformas: PLATAFORMAS, reemision: reemisor.estado,
     red: red(), version: VERSION };
 }
 function red() {
@@ -146,7 +176,20 @@ async function accion(a) {
     case 'previa': await obs.ponerPrevia(limpio(a.escena, 200)); return {};
     case 'transicion': return obs.transicion(a.transicion, a.duracion || ajustes.duracion);
     case 'duracion': guardarAjustes({ duracion: Math.max(100, Math.min(5000, +a.duracion || 1000)) }); return {};
-    case 'vivo': await obs.vivo(!!a.encender); return {};
+    case 'vivo': {
+      if (a.encender) {
+        const act = destinosActivos();
+        if (!act.length) throw new Error('Primero pon en Ajustes la clave de transmisión de al menos una plataforma.');
+        const ef = emisionEfectiva(); guardarAjustes({ emision: ef });
+        await obs.ponerEmision(ef);
+        if (act.length >= 2) await reemisor.encender(act);
+        await obs.vivo(true);
+      } else {
+        await obs.vivo(false);
+        reemisor.apagar();
+      }
+      return {};
+    }
     case 'grabar': await obs.grabar(!!a.encender); return {};
     case 'agregarCamara': return obs.agregarCamara(a.clase, limpio(a.nombre, 40));
     case 'elegirAparato': await obs.elegirAparato(limpio(a.fuente, 200), a.propiedad, limpio(a.valor, 500)); return {};
@@ -176,18 +219,45 @@ async function accion(a) {
     }
     case 'audioVolumen': await obs.volumenAudio(limpio(a.nombre, 200), +a.db); return {};
     case 'audioVer': await obs.verAudio(limpio(a.nombre, 200), !!a.ver); return {};
-    case 'audioMudo': await obs.mudoAudio(limpio(a.nombre, 200), !!a.mudo); return {};
+    case 'audioMudo': {
+      const nombre = limpio(a.nombre, 200);
+      await obs.mudoAudio(nombre, !!a.mudo);
+      // la música de fondo se pausa al silenciarla y sigue donde quedó al activarla
+      if ((ajustes.musicas || []).some(m => m.nombre === nombre)) await obs.accionFuente(nombre, a.mudo ? 'PAUSE' : 'PLAY').catch(() => {});
+      return {};
+    }
     case 'audioApodo': {   // nombre que el usuario le pone a un canal (solo en MMMlive; el canal de OBS no cambia)
       const nombre = limpio(a.nombre, 200), apodo = limpio(a.apodo, 40), ap = { ...(ajustes.audioApodos || {}) };
       if (apodo && apodo !== nombre) ap[nombre] = apodo; else delete ap[nombre];
       guardarAjustes({ audioApodos: ap }); enviar('todo', estadoCompleto()); return {};
     }
     case 'agregarAudio': return obs.agregarAudio(limpio(a.nombre, 40));
-    case 'quitarAudio': await obs.quitarAudio(limpio(a.nombre, 200)); return {};
+    case 'quitarAudio': {
+      const nombre = limpio(a.nombre, 200);
+      await obs.quitarAudio(nombre);
+      const m = (ajustes.musicas || []).find(x => x.nombre === nombre);
+      if (m) { try { fs.unlinkSync(path.join(MEDIOS, m.archivo)); } catch {} guardarAjustes({ musicas: ajustes.musicas.filter(x => x !== m) }); enviar('todo', estadoCompleto()); }
+      return {};
+    }
     case 'obsAuto': guardarAjustes({ obsAuto: !!a.valor }); return {};
     case 'motor': {
       const m = ['mmmlive', 'obs', 'mano'].includes(a.motor) ? a.motor : 'mmmlive';
       guardarAjustes({ motor: m === 'obs' ? 'obs' : 'mmmlive', obsAuto: m !== 'mano' }); return {};
+    }
+    case 'destinos': {   // las plataformas a las que se transmite (pueden ser varias a la vez)
+      if (obs.estado.vivo) throw new Error('Apaga la transmisión antes de cambiar las plataformas.');
+      const antes = Object.fromEntries((ajustes.destinos || []).map(d => [d.id, d]));
+      const lista = (Array.isArray(a.destinos) ? a.destinos : []).slice(0, 8).map((d, i) => {
+        const id = limpio(d.id, 20) || ('d' + Date.now().toString(36) + i);
+        const plataforma = PLATAFORMAS[d.plataforma] ? d.plataforma : 'otro';
+        const clave = d.clave ? limpio(d.clave, 300) : ((antes[id] || {}).clave || '');
+        return { id, plataforma, servidor: PLATAFORMAS[plataforma].servidor ? '' : limpio(d.servidor, 300), clave, activo: d.activo !== false };
+      });
+      const ef = (() => { ajustes.destinos = lista; return emisionEfectiva(); })();
+      guardarAjustes({ destinos: lista, emision: ef || {} });
+      if (ef && obs.estado.conectado) await obs.ponerEmision(ef).catch(() => {});
+      if (destinosActivos().length >= 2 && !reemisor.hayFfmpeg()) reemisor.descargar().catch(() => {});
+      enviar('todo', estadoCompleto()); return {};
     }
     case 'emision': {
       const servicio = ['youtube', 'facebook', 'otro'].includes(a.servicio) ? a.servicio : 'youtube';
@@ -373,6 +443,22 @@ const servidor = http.createServer(async (req, res) => {
         const m = { id: 'm' + crypto.randomBytes(4).toString('hex'), nombre: escena, archivo, tipo, escena, fuente, bucle: false, volver: false, cortinilla: false };
         guardarAjustes({ medios: ajustes.medios.concat(m) }); enviarMedios();
         return json(res, 200, { ok: true, medio: m });
+      } catch (e) { try { fs.unlinkSync(destino); } catch {} return json(res, 400, { error: e.message || String(e) }); }
+    }
+    if (ruta === '/api/musica' && req.method === 'POST') {   // música o audio de fondo
+      const original = decodeURIComponent(String(req.headers['x-nombre'] || 'musica'));
+      const ext = path.extname(original).toLowerCase();
+      if (!['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac', '.wma', '.opus'].includes(ext)) return json(res, 400, { error: 'Usa un archivo de audio (MP3, WAV, M4A, AAC, OGG, FLAC).' });
+      if (!obs.estado.conectado) return json(res, 400, { error: 'El motor de video no está listo.' });
+      const archivo = Date.now().toString(36) + '-' + path.basename(original).replace(/[^\w.\-]+/g, '_').slice(-60);
+      const destino = path.join(MEDIOS, archivo);
+      try { await guardarSubida(req, destino, 1024 * 1024 * 1024); }
+      catch (e) { try { fs.unlinkSync(destino); } catch {} return json(res, 400, { error: e.message }); }
+      try {
+        const nombre = await obs.agregarMusica({ nombre: limpio(path.basename(original, ext).replace(/[_-]+/g, ' '), 40) || 'Música', ruta: destino });
+        guardarAjustes({ musicas: (ajustes.musicas || []).concat({ nombre, archivo }) });
+        enviar('todo', estadoCompleto());
+        return json(res, 200, { ok: true, nombre });
       } catch (e) { try { fs.unlinkSync(destino); } catch {} return json(res, 400, { error: e.message || String(e) }); }
     }
     if (ruta.startsWith('/medios/')) return servirArchivo(res, path.join(MEDIOS, path.basename(ruta)), req);

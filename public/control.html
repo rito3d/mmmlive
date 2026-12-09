@@ -26,6 +26,7 @@
         <button data-clase="hdmi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg>Cámara HDMI</button>
         <button id="anadirMedio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Foto o video</button>
         <button id="anadirBanner"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="13" width="20" height="7" rx="2"/><path d="M5 16.5h9"/></svg>Banner</button>
+        <button id="anadirMusica"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Música o audio de fondo</button>
         <button id="anadirAudio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Micrófono o consola</button>
       </div>
       <span class="espacio"></span>
@@ -47,6 +48,7 @@
     </header>
 
     <div class="grilla" id="vistaVivo">
+      <input type="file" id="archivoMusica" accept="audio/*,.mp3,.wav,.m4a,.aac,.ogg,.flac,.wma,.opus" multiple hidden>
       <input type="file" id="archivoMedio" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mkv" multiple hidden>
       <!-- Centro: próxima, al aire, transiciones, banners -->
       <div class="col" data-dock="izq">
@@ -105,6 +107,7 @@
       <div class="col" data-dock="der">
         <section class="c panel" data-panel="transmision">
           <div class="cab"><h2 title="La clave de YouTube o Facebook se pone en Ajustes">Transmisión</h2></div>
+          <div class="destinos-vivo" id="destinosVivo"></div>
           <div class="stats chicos">
             <div class="stat-b" id="botVivo"><span class="redondo"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9"/></svg></span><strong id="statVivo">Apagada</strong><small>Estado</small></div>
             <div class="stat-b"><span class="redondo"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg></span><strong id="statTiempo">0:00:00</strong><small>Tiempo</small></div>
@@ -187,12 +190,11 @@
 
 <dialog id="dlgAjustes">
   <h3>Ajustes</h3>
-  <label for="ajServicio">Transmitir a</label>
-  <select id="ajServicio"><option value="youtube">YouTube</option><option value="facebook">Facebook</option><option value="otro">Otro (servidor RTMP)</option></select>
-  <div id="ajServidorFila" hidden><label for="ajServidor">Dirección del servidor</label><input type="text" id="ajServidor" placeholder="rtmp://…"></div>
-  <label for="ajClaveEmision">Clave de transmisión</label>
-  <input type="password" id="ajClaveEmision" autocomplete="off">
-  <p class="nota">YouTube: Studio → Emitir en directo → «Clave de transmisión». Facebook: Video en vivo → «Clave de transmisión».</p>
+  <div class="plat-cab"><label style="margin:0">Transmitir a</label><span class="nota" style="margin:0">Prende las que quieras: se transmite a todas a la vez.</span></div>
+  <div class="plataformas" id="ajDestinos"></div>
+  <button class="b pildora" id="ajOtraPlat" type="button" style="height:36px;margin-top:8px">+ Otra plataforma</button>
+  <p class="nota" id="ajDescarga" hidden></p>
+  <p class="nota">La <b>clave</b> (y en Instagram, TikTok y Kick también la <b>dirección del servidor</b>) la da cada plataforma al crear la transmisión: YouTube Studio → Emitir en directo · Facebook → Video en vivo · Instagram → Live Producer · TikTok → LIVE Producer.</p>
   <div class="fila-aj solo-programa"><div><b>Versión <span id="ajVersion"></span></b><small>Las versiones nuevas se instalan al cerrar el programa.</small></div>
     <button class="b pildora" id="ajActualizar" style="height:40px">Buscar actualizaciones</button></div>
   <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Avanzado</summary>

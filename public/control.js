@@ -56,10 +56,11 @@
     vivo.disabled = !o.conectado;
     const gr = $('btnGrabar'); gr.classList.toggle('on', !!o.grabando); gr.disabled = !o.conectado;
     gr.querySelector('span').textContent = o.grabando ? 'Grabando' : 'Grabar';
-    document.querySelectorAll('[data-trans], #btnTrans, [data-clase], #anadirMedio, #anadirAudio').forEach(b => b.disabled = !o.conectado);
+    document.querySelectorAll('[data-trans], #btnTrans, [data-clase], #anadirMedio, #anadirAudio, #anadirMusica').forEach(b => b.disabled = !o.conectado);
 
     pintarEscenas();
     pintarVideo();
+    pintarDestinosVivo();
     $('statCamaras').textContent = camaras().length;
 
     // celulares SRT
@@ -346,7 +347,7 @@
   function pintarAudio() {
     const cont = $('mezclador'), o = E.obs, au = visiblesAudio();
     $('btnNuevoAudio').disabled = !o.conectado;
-    const claves = (o.conectado ? 'c' : 'd') + au.map(a => a.nombre + a.propio + a.tipo + '>' + apodo(a.nombre)).join('|');
+    const claves = (o.conectado ? 'c' : 'd') + au.map(a => a.nombre + a.propio + a.tipo + '>' + apodo(a.nombre)).join('|') + '#' + ((E.ajustes || {}).musicas || []).join('|');
     if (cont.dataset.claves !== claves && !cont.querySelector('.apodo-input')) {
       cont.dataset.claves = claves;
       cont.innerHTML = !o.conectado ? '<div class="vacio">Esperando al motor de video…</div>'
@@ -354,7 +355,7 @@
         : au.map(a => `<div class="tira" data-audio="${esc(a.nombre)}">
             <div class="tira-nombre">
               <button class="apodo" data-apodo="${esc(a.nombre)}" title="Toca para cambiar el nombre">${esc(apodo(a.nombre))}<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
-              <small>${esc(NOMBRES_AUDIO[a.tipo] || 'Audio')}</small>
+              <small>${esc(((E.ajustes || {}).musicas || []).includes(a.nombre) ? 'Música de fondo' : NOMBRES_AUDIO[a.tipo] || 'Audio')}</small>
             </div>
             <button class="b mudo" data-mudo="${esc(a.nombre)}"></button>
             <div class="fader" role="slider" tabindex="0" aria-label="Volumen de ${esc(apodo(a.nombre))}" aria-valuemin="-60" aria-valuemax="6">
@@ -426,7 +427,7 @@
   // ventana «Agregar audio»: canales de OBS que no se ven + crear una entrada nueva
   function abrirAgregarAudio() {
     const ocultos = (E.obs.audios || []).filter(a => !a.visible);
-    $('listaOcultos').innerHTML = ocultos.length ? ocultos.map(a => `<div class="canal-oculto"><span><b>${esc(a.nombre)}</b><small>${esc(NOMBRES_AUDIO[a.tipo] || 'Audio')}</small></span>
+    $('listaOcultos').innerHTML = ocultos.length ? ocultos.map(a => `<div class="canal-oculto"><span><b>${esc(a.nombre)}</b><small>${esc(((E.ajustes || {}).musicas || []).includes(a.nombre) ? 'Música de fondo' : NOMBRES_AUDIO[a.tipo] || 'Audio')}</small></span>
         <button class="b pildora" data-veraudio="${esc(a.nombre)}">Mostrar</button></div>`).join('')
       : '<p class="nota">Todos los canales ya están en el mezclador.</p>';
     $('dlgAudio').showModal();
@@ -461,6 +462,19 @@
   $('anadirMedio').onclick = () => $('archivoMedio').click();
   $('anadirBanner').onclick = () => abrirBanner(null);
   $('anadirAudio').onclick = () => abrirNuevaCamara('audio');
+  $('anadirMusica').onclick = () => $('archivoMusica').click();
+  $('archivoMusica').onchange = async () => {
+    const archivos = [...$('archivoMusica').files]; $('archivoMusica').value = '';
+    for (const f of archivos) {
+      aviso(`Subiendo «${f.name}»…`);
+      try {
+        const r = await fetch('/api/musica', { method: 'POST', headers: { 'X-Nombre': encodeURIComponent(f.name) }, body: f });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || 'No se pudo subir.');
+        aviso(`«${j.nombre}» está en el audio, en silencio: toca el altavoz para que suene`);
+      } catch (e) { aviso(e.message, true); }
+    }
+  };
 
 
   // ---------- eventos del servidor ----------
@@ -884,12 +898,59 @@
   // ---------- ajustes y ayuda ----------
   if (/Electron/.test(navigator.userAgent)) document.body.classList.add('programa');
   $('estadoObs').onclick = () => { if (!E.obs.conectado) $('dlgObs').showModal(); };
-  const pintarServicio = () => { $('ajServidorFila').hidden = $('ajServicio').value !== 'otro'; };
-  $('ajServicio').onchange = pintarServicio;
+  // ---------- plataformas (se puede transmitir a varias a la vez) ----------
+  const COLOR_PLAT = { youtube: '#ff0033', facebook: '#1877f2', instagram: 'linear-gradient(45deg,#feda75,#fa7e1e 30%,#d62976 60%,#962fbf 80%,#4f5bd5)', tiktok: 'linear-gradient(135deg,#25f4ee,#000 45%,#000 55%,#fe2c55)', twitch: '#9146ff', kick: '#53fc18', otro: '#8a8fa1' };
+  const LETRA_PLAT = { youtube: '▶', facebook: 'f', instagram: '◎', tiktok: '♪', twitch: 'T', kick: 'K', otro: '•' };
+  const insigniaPlat = p => `<i class="plat-ico" style="background:${COLOR_PLAT[p] || COLOR_PLAT.otro}">${LETRA_PLAT[p] || '•'}</i>`;
+  let borrador = [];
+  function filaDestino(d, i) {
+    const P = E.plataformas || {}, nec = !(P[d.plataforma] || {}).servidor;
+    return `<div class="plat-fila${d.activo ? ' on' : ''}" data-i="${i}">
+      <div class="plat-linea">${insigniaPlat(d.plataforma)}
+        <select data-campo="plataforma" aria-label="Plataforma">${Object.entries(P).map(([k, v]) => `<option value="${k}"${k === d.plataforma ? ' selected' : ''}>${v.nombre}</option>`).join('')}</select>
+        <button type="button" class="interruptor" data-campo="activo" aria-pressed="${!!d.activo}" aria-label="Transmitir a ${esc((P[d.plataforma] || {}).nombre || '')}" title="${d.activo ? 'Se transmite aquí' : 'Apagada'}"></button>
+        <button type="button" class="plat-quitar" data-campo="quitar" aria-label="Quitar esta plataforma" title="Quitar">×</button>
+      </div>
+      ${nec ? `<input type="text" data-campo="servidor" placeholder="Dirección del servidor (rtmp://… o rtmps://…)" value="${esc(d.servidor || '')}">` : ''}
+      <input type="password" data-campo="clave" autocomplete="off" placeholder="${d.hayClave ? 'Clave guardada (escribe otra para cambiarla)' : 'Clave de transmisión'}" value="${esc(d.clave || '')}">
+    </div>`;
+  }
+  function pintarDestinos() {
+    $('ajDestinos').innerHTML = borrador.length ? borrador.map(filaDestino).join('') : '<p class="nota" style="margin:4px 0">Todavía no hay plataformas. Toca «+ Otra plataforma».</p>';
+    $('ajOtraPlat').hidden = borrador.length >= 6;
+  }
+  $('ajDestinos').addEventListener('input', e => {
+    const f = e.target.closest('.plat-fila'), c = e.target.dataset.campo; if (!f || !c) return;
+    const d = borrador[+f.dataset.i];
+    if (c === 'plataforma') { d.plataforma = e.target.value; pintarDestinos(); } else d[c] = e.target.value;
+  });
+  $('ajDestinos').addEventListener('click', e => {
+    const b = e.target.closest('button'), f = e.target.closest('.plat-fila'); if (!b || !f) return;
+    const i = +f.dataset.i;
+    if (b.dataset.campo === 'activo') borrador[i].activo = !borrador[i].activo;
+    if (b.dataset.campo === 'quitar') borrador.splice(i, 1);
+    pintarDestinos();
+  });
+  $('ajOtraPlat').onclick = () => {
+    const usadas = new Set(borrador.map(d => d.plataforma));
+    const sig = ['youtube', 'facebook', 'instagram', 'tiktok', 'twitch', 'kick'].find(p => !usadas.has(p)) || 'otro';
+    borrador.push({ id: '', plataforma: sig, servidor: '', clave: '', activo: true }); pintarDestinos();
+  };
+  // en la ventana Transmisión: a qué plataformas sale y cómo va cada una
+  function pintarDestinosVivo() {
+    const P = E.plataformas || {}, act = ((E.ajustes || {}).destinos || []).filter(d => d.activo && d.hayClave);
+    const r = E.reemision || {}, vivo = E.obs.vivo;
+    $('destinosVivo').innerHTML = act.length ? act.map(d => {
+      const st = !vivo ? 'apagado' : act.length < 2 ? 'ok' : (r.destinos || {})[d.id] || 'conectando';
+      const txt = { apagado: 'Lista', ok: 'Enviando', conectando: 'Conectando…', error: 'Error' }[st];
+      return `<span class="dest ${st}" title="${esc((P[d.plataforma] || {}).nombre || '')}: ${txt}">${insigniaPlat(d.plataforma)}<b>${esc((P[d.plataforma] || {}).nombre || 'Otro')}</b><i class="pto"></i></span>`;
+    }).join('') + (r.descarga != null ? `<span class="nota" style="margin:0">Preparando: ${r.descarga} %</span>` : '')
+      : '<span class="nota" style="margin:0">Sin plataformas: ponlas en Ajustes.</span>';
+  }
   $('navAjustes').onclick = () => {
-    const em = E.ajustes.emision || {};
-    $('ajServicio').value = em.servicio || 'youtube'; $('ajServidor').value = em.servidor || ''; pintarServicio();
-    $('ajClaveEmision').value = ''; $('ajClaveEmision').placeholder = em.hayClave ? 'Ya está guardada (escribe otra para cambiarla)' : 'Pégala aquí';
+    borrador = ((E.ajustes || {}).destinos || []).map(d => ({ ...d, clave: '' }));
+    if (!borrador.length) borrador.push({ id: '', plataforma: 'youtube', servidor: '', clave: '', activo: true });
+    pintarDestinos();
     $('ajMotor').value = E.ajustes.obsAuto === false ? 'mano' : (E.ajustes.motor || 'mmmlive');
     $('ajUrl').value = E.ajustes.obsUrl || ''; $('ajClave').value = '';
     $('ajVersion').textContent = E.version || '';
@@ -898,7 +959,7 @@
   $('ajActualizar').onclick = () => window.open('/__actualizar');
   $('ajGuardar').onclick = async () => {
     try {
-      await accion({ tipo: 'emision', servicio: $('ajServicio').value, servidor: $('ajServidor').value, clave: $('ajClaveEmision').value });
+      await accion({ tipo: 'destinos', destinos: borrador });
       const motor = $('ajMotor').value, antes = E.ajustes.obsAuto === false ? 'mano' : (E.ajustes.motor || 'mmmlive');
       if (motor !== antes) { await accion({ tipo: 'motor', motor }); aviso('El cambio de motor se aplica al volver a abrir MMMlive'); }
       if (motor === 'mano' && ($('ajUrl').value !== (E.ajustes.obsUrl || '') || $('ajClave').value)) {

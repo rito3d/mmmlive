@@ -412,6 +412,32 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     await leerAudio().catch(() => {});
     return { nombre, fuente: nombre, opciones, lista: 'device_id' };
   }
+  // música o audio de fondo desde un archivo: suena en todas las escenas (va en la escena ayudante, como el micrófono)
+  // empieza en silencio y en pausa; al activarlo en el mezclador empieza a sonar
+  async function agregarMusica({ nombre: nombreQuerido, ruta }) {
+    exige();
+    const { inputs } = await obs.call('GetInputList');
+    const usados = new Set(inputs.map(i => i.inputName));
+    const base = (String(nombreQuerido || '').trim() || 'Música').slice(0, 40);
+    let nombre = base, n = 2;
+    while (usados.has(nombre)) nombre = `${base} ${n++}`;
+    const { scenes } = await obs.call('GetSceneList');
+    if (!scenes.some(s => s.sceneName === AYUDANTE)) await obs.call('CreateScene', { sceneName: AYUDANTE });
+    await obs.call('CreateInput', { sceneName: AYUDANTE, inputName: nombre, inputKind: 'ffmpeg_source',
+      inputSettings: { is_local_file: true, local_file: ruta, looping: true, restart_on_activate: false, close_when_inactive: false, clear_on_media_end: false } });
+    await obs.call('SetInputMute', { inputName: nombre, inputMuted: true }).catch(() => {});
+    await obs.call('TriggerMediaInputAction', { inputName: nombre, mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PAUSE' }).catch(() => {});
+    const vis = estado.audios.filter(a => a.visible).map(a => a.nombre);
+    guardarAjustes({ audios: [...(leerAjustes().audios || []), nombre], audioVisibles: [...vis, nombre] });
+    await asegurarGraficos().catch(() => {});
+    await leerAudio().catch(() => {});
+    return nombre;
+  }
+  async function accionFuente(fuente, accion) {
+    exige();
+    await obs.call('TriggerMediaInputAction', { inputName: fuente, mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_' + accion });
+  }
+
   async function quitarAudio(nombre) {
     exige();
     const propios = leerAjustes().audios || [];
@@ -437,7 +463,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   }
 
   conectar();
-  return { estado, controlMedio, renombrarEscena, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, quitarEscena, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, verAudio, ponerEmision, agregarAudio, quitarAudio, GRAFICOS };
+  return { estado, agregarMusica, accionFuente, controlMedio, renombrarEscena, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, quitarEscena, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, verAudio, ponerEmision, agregarAudio, quitarAudio, GRAFICOS };
 }
 
 module.exports = { crearOBS, GRAFICOS, AYUDANTE, TIPOS_TRANSICION };
