@@ -27,7 +27,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   const obs = new OBSWebSocket();
   const estado = {
     conectado: false, error: '', escenas: [], programa: '', previa: '',
-    transiciones: [], audios: [], vivo: false, grabando: false, tiempo: '', lienzo: { ancho: 1920, alto: 1080 },
+    transiciones: [], audios: [], vivo: false, grabando: false, tiempo: '', tiempoGrab: '', lienzo: { ancho: 1920, alto: 1080 },
     musicas: [],  // música de fondo: [{ nombre, estado, pos, dur }] para sus botones play/pausa
     medio: null   // video al aire: { estado: 'play'|'pausa'|'parado'|'fin', pos, dur } en milisegundos
   };
@@ -168,6 +168,11 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   setInterval(async () => {
     if (!estado.conectado || !estado.vivo) return;
     try { const s = await obs.call('GetStreamStatus'); estado.tiempo = s.outputTimecode || ''; estado.vivo = !!s.outputActive; avisar(); } catch {}
+  }, 1000);
+  // el reloj de "Grabando" también
+  setInterval(async () => {
+    if (!estado.conectado || !estado.grabando) { if (estado.tiempoGrab) { estado.tiempoGrab = ''; avisar(); } return; }
+    try { const r = await obs.call('GetRecordStatus'); estado.tiempoGrab = r.outputTimecode || ''; estado.grabando = !!r.outputActive; avisar(); } catch {}
   }, 1000);
 
   // video al aire: cada segundo se lee si está sonando, en qué segundo va y cuánto dura (para los botones play/pausa)

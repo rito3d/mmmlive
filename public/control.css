@@ -710,3 +710,69 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .centro .ctl-musica .ctl { height: 24px; }
 .centro .ctl-musica .ctl svg { width: 11px; height: 11px; }
 .centro .ctl-musica .ctl.grande svg { width: 13px; height: 13px; }
+
+/* 0.8.1: botones de vidrio ahumado (referencias del usuario: «Hold to Delete», «Liquid Copy», «Voice Note»)
+   cápsula oscura con brillo arriba y sombra larga; al usarla se llena con color líquido; al terminar, ✓ y burbujitas */
+.mantener, .copiar { --p: 0%; --c1: #7a0f24; --c2: #d0213f; position: relative; isolation: isolate; overflow: visible;
+  display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px 0 7px; border: 0; border-radius: 999px;
+  font: 600 13px/1 'Outfit', sans-serif; color: #e9eaf0; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: none;
+  background: linear-gradient(180deg, #34363e, #17181c 60%, #1d1e23);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -2px 4px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.45), 0 8px 16px -6px rgba(10,12,20,.55);
+  transition: transform .35s cubic-bezier(.34,1.56,.64,1), box-shadow .3s, background .3s; }
+.mantener:hover:not(:disabled), .copiar:hover:not(:disabled) { transform: translateY(-1px); }
+.mantener .m-relleno, .copiar .m-relleno { position: absolute; inset: 0; z-index: -1; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.mantener .m-relleno::before, .copiar .m-relleno::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--p) + 18px); margin-left: -18px;
+  background: linear-gradient(90deg, var(--c1), var(--c2) calc(100% - 14px), rgba(255,255,255,.35) calc(100% - 4px), transparent); border-radius: 0 999px 999px 0;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+.mantener .m-icono, .copiar .m-icono { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: #ff8a9b;
+  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.18), rgba(255,255,255,.03)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.mantener .m-txt, .copiar .m-txt { white-space: nowrap; }
+.mantener .m-pct { position: absolute; left: 10px; top: -17px; font: 500 11px/1 'Outfit', sans-serif; color: #8a8fa1; font-variant-numeric: tabular-nums; }
+.mantener.apretando { animation: temblor .12s linear infinite; }
+.mantener.apretando .m-icono { color: #fff; }
+.mantener.vuelve .m-relleno::before { transition: width .4s cubic-bezier(.34,1.56,.64,1); }
+.mantener.hecho, .copiar.hecho { --p: 100%; padding-right: 20px; color: #fff; background: linear-gradient(180deg, var(--c2), var(--c1));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.4), inset 0 -2px 4px rgba(0,0,0,.3), 0 8px 18px -6px var(--c2); animation: gota .5s cubic-bezier(.34,1.56,.64,1); }
+.mantener.hecho .m-icono, .copiar.hecho .m-icono { background: none; box-shadow: none; color: #fff; }
+.mantener:focus-visible, .copiar:focus-visible { outline: 2px solid #7c3aed; outline-offset: 3px; }
+@keyframes temblor { 25% { transform: translateX(-.6px) scale(1.01, .98); } 75% { transform: translateX(.6px) scale(.99, 1.02); } }
+@keyframes gota { 0% { transform: scale(1.08, .9); } 60% { transform: scale(.97, 1.04); } 100% { transform: none; } }
+.burbuja { position: absolute; top: -2px; width: var(--t); height: var(--t); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #fff, rgba(255,255,255,.2) 60%); box-shadow: 0 0 0 1px rgba(124,58,237,.5);
+  animation: burbuja 1.2s ease-out var(--d) both; }
+@keyframes burbuja { from { transform: translate(0, 0) scale(.4); opacity: 0; } 20% { opacity: 1; } to { transform: translate(var(--x), -30px) scale(1); opacity: 0; } }
+
+/* copiar (dirección SRT): violeta */
+.copiar { --c1: #3b2bb0; --c2: #5b4cf0; width: 100%; max-width: 280px; padding-right: 14px; font: 500 12.5px/1 'Work Sans', sans-serif; letter-spacing: .01em; }
+.copiar .m-icono { color: #b9b2ff; }
+.copiar .m-txt { overflow: hidden; text-overflow: ellipsis; }
+.copiar.copiando:not(.hecho) .m-relleno::before { width: calc(100% + 18px); transition: width .38s cubic-bezier(.65,0,.35,1); }
+.copiar.hecho { width: auto; justify-content: center; padding: 0 20px 0 12px; }
+.chip-copia { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  padding: 5px 10px; border-radius: 999px; font: 600 11px/1 'Outfit', sans-serif; color: #e9eaf0; background: linear-gradient(180deg, #34363e, #17181c);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 6px 12px -4px rgba(0,0,0,.5); animation: subirChip .45s cubic-bezier(.34,1.56,.64,1) both; }
+.chip-copia i { width: 6px; height: 6px; border-radius: 50%; background: #8f86ff; box-shadow: 0 0 6px #8f86ff; }
+@keyframes subirChip { from { transform: translate(-50%, 14px) scale(.6); opacity: 0; } }
+.srt-fila { margin-bottom: 10px; display: flex; flex-direction: column; gap: 5px; }
+
+/* Grabar: al grabar se vuelve cápsula oscura con punto rojo, ondas que se mueven y el tiempo */
+#btnGrabar .ondas, #btnGrabar time { display: none; }
+#btnGrabar.on { gap: 10px; padding: 0 16px 0 14px; color: #f3f3f6; border-color: transparent;
+  background: linear-gradient(180deg, #34363e, #17181c 60%, #1d1e23);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), inset 0 -2px 4px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.45), 0 8px 16px -6px rgba(10,12,20,.55); }
+#btnGrabar.on span { display: none; }
+#btnGrabar.on i { background: #ff3d6e; box-shadow: 0 0 0 3px rgba(255,61,110,.18), 0 0 10px #ff3d6e; }
+#btnGrabar.on .ondas { display: flex; align-items: center; gap: 2px; height: 18px; }
+#btnGrabar.on .ondas b { width: 2.5px; height: 4px; border-radius: 2px; background: #ff4f7b; animation: onda 1s ease-in-out infinite; }
+#btnGrabar.on .ondas b:nth-child(odd) { opacity: .7; }
+#btnGrabar.on .ondas b:nth-child(1) { animation-delay: -.1s } #btnGrabar.on .ondas b:nth-child(2) { animation-delay: -.5s } #btnGrabar.on .ondas b:nth-child(3) { animation-delay: -.3s }
+#btnGrabar.on .ondas b:nth-child(4) { animation-delay: -.8s } #btnGrabar.on .ondas b:nth-child(5) { animation-delay: -.2s } #btnGrabar.on .ondas b:nth-child(6) { animation-delay: -.6s }
+#btnGrabar.on .ondas b:nth-child(7) { animation-delay: -.35s } #btnGrabar.on .ondas b:nth-child(8) { animation-delay: -.9s } #btnGrabar.on .ondas b:nth-child(9) { animation-delay: -.15s }
+#btnGrabar.on .ondas b:nth-child(10) { animation-delay: -.7s } #btnGrabar.on .ondas b:nth-child(11) { animation-delay: -.45s }
+@keyframes onda { 50% { height: 16px; } }
+#btnGrabar.on time { display: inline; font: 500 13px/1 'Outfit', sans-serif; font-variant-numeric: tabular-nums; color: #e9eaf0; min-width: 32px; text-align: right; }
+@media (prefers-reduced-motion: reduce) { .mantener.apretando, #btnGrabar.on .ondas b, .burbuja { animation: none; } }
+.mantener.hecho .m-relleno::before, .copiar.hecho .m-relleno::before { opacity: 0; }
+.srt-fila { position: relative; }
+.srt-fila .chip-copia { left: auto; right: 0; transform: none; bottom: calc(100% + 2px); animation-name: subirChipD; }
+@keyframes subirChipD { from { transform: translateY(10px) scale(.6); opacity: 0; } }

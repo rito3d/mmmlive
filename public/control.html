@@ -40,7 +40,7 @@
       <div class="titulo"><span id="fecha"></span><h1 id="tituloVista">Transmisión en vivo</h1></div>
       <div class="estado-obs" id="estadoObs" role="status"><i></i><span>Encendiendo el motor de video…</span></div>
       <span class="relleno"></span>
-      <button class="b pildora" id="btnGrabar"><i></i><span>Grabar</span></button>
+      <button class="b pildora" id="btnGrabar"><i></i><span>Grabar</span><em class="ondas" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></em><time id="grabTiempo"></time></button>
       <button class="vivo-sw" id="btnVivo" role="switch" aria-checked="false" aria-label="Transmisión en vivo" title="Desliza o toca para transmitir en vivo">
         <span class="seg off" aria-hidden="true">OFF</span><span class="seg on" aria-hidden="true">ON</span>
         <span class="manija" aria-hidden="true"><span class="rayas"><i></i><i></i><i></i><i></i></span><span class="txt">Transmitir</span></span>
@@ -182,21 +182,21 @@
   <div class="fila-aj solo-video"><div><b>Repetir en bucle</b><small>El video vuelve a empezar al terminar.</small></div><button class="interruptor" id="medBucle" aria-pressed="false" aria-label="Repetir en bucle"></button></div>
   <div class="fila-aj solo-video"><div><b>Al terminar, volver a la cámara anterior</b><small>Ideal para la intro del culto.</small></div><button class="interruptor" id="medVolver" aria-pressed="false" aria-label="Volver a la cámara anterior"></button></div>
   <div class="fila-aj"><div><b>Usar como cortinilla</b><small>Tapa la pantalla al cambiar de cámara con el botón «Cortinilla». Mejor un video corto (1 a 2 s) o una foto.</small></div><button class="interruptor" id="medCort" aria-pressed="false" aria-label="Usar como cortinilla"></button></div>
-  <div class="botones"><button class="b pildora" id="medBorrar" style="margin-right:auto">Borrar</button><button class="pildora negro" data-cerrar>Listo</button></div>
+  <div class="botones"><button class="mantener" id="medBorrar" style="margin-right:auto" data-texto="Mantén para borrar" data-hecho="Borrado">Borrar</button><button class="pildora negro" data-cerrar>Listo</button></div>
 </dialog>
 
 <dialog id="dlgEscena">
   <h3 id="escTitulo">Escena</h3>
   <p class="nota" style="margin-top:0">Elige qué banners y logo puede tener esta escena. Solo esos números salen en su ventanita.</p>
   <div id="escGraficos"></div>
-  <div class="botones"><button class="b pildora" id="escQuitar" style="margin-right:auto">Quitar escena</button><button class="b pildora" id="escMedio" style="margin-right:auto">Opciones del video</button><button class="pildora negro" data-cerrar>Listo</button></div>
+  <div class="botones"><button class="mantener" id="escQuitar" style="margin-right:auto" data-texto="Mantén para quitar" data-hecho="Quitada">Quitar escena</button><button class="b pildora" id="escMedio" style="margin-right:auto">Opciones del video</button><button class="pildora negro" data-cerrar>Listo</button></div>
 </dialog>
 
 <dialog id="dlgBanner">
   <h3 id="banTitulo">Nuevo banner</h3>
   <label for="banNombre">Nombre</label><input type="text" id="banNombre" maxlength="80" placeholder="Por ejemplo: Pastor Juan">
   <label for="banCargo">Cargo o texto de abajo</label><input type="text" id="banCargo" maxlength="80" placeholder="Por ejemplo: Pastor principal">
-  <div class="botones"><button class="b pildora" id="banBorrar" style="margin-right:auto">Borrar</button><button class="b pildora" data-cerrar>Cancelar</button><button class="pildora negro" id="banGuardar">Guardar</button></div>
+  <div class="botones"><button class="mantener" id="banBorrar" style="margin-right:auto" data-texto="Mantén para borrar" data-hecho="Borrado">Borrar</button><button class="b pildora" data-cerrar>Cancelar</button><button class="pildora negro" id="banGuardar">Guardar</button></div>
 </dialog>
 
 <dialog id="dlgAjustes">

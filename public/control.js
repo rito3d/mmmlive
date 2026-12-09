@@ -2,6 +2,11 @@
 {
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tiempoCorto = t => { const m = /^(\d+):(\d+):(\d+)/.exec(t || ''); if (!m) return '0:00'; const h = +m[1]; return (h ? h + ':' + m[2] : +m[2]) + ':' + m[3]; };
+  const ICONO_BASURA = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+  const ICONO_OK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const ICONO_COPIAR = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>';
+  const botonCopiar = txt => `<button class="copiar" data-copiar="${esc(txt)}" title="Toca para copiar"><span class="m-relleno"></span><span class="m-icono">${ICONO_COPIAR}</span><span class="m-txt">${esc(txt)}</span></button>`;
   const BADGES = ['var(--g-naranja)', 'var(--g-morado)', 'var(--g-rosa)', 'var(--g-verde)'];
   let E = { obs: { conectado: false, escenas: [] }, graficos: { banners: [], logo: {} }, medios: [], ajustes: {}, red: { ips: [], puerto: 3300 } };
   const esMedio = n => (E.medios || []).some(m => m.escena === n);
@@ -56,6 +61,8 @@
     vivo.disabled = !o.conectado;
     const gr = $('btnGrabar'); gr.classList.toggle('on', !!o.grabando); gr.disabled = !o.conectado;
     gr.querySelector('span').textContent = o.grabando ? 'Grabando' : 'Grabar';
+    $('grabTiempo').textContent = o.grabando ? tiempoCorto(o.tiempoGrab) : '';
+    gr.setAttribute('aria-label', o.grabando ? 'Grabando ' + tiempoCorto(o.tiempoGrab) + '. Toca para detener' : 'Grabar');
     document.querySelectorAll('[data-trans], #btnTrans, [data-clase], #anadirMedio, #anadirAudio, #anadirMusica').forEach(b => b.disabled = !o.conectado);
 
     pintarEscenas();
@@ -67,7 +74,8 @@
     // celulares SRT
     const srt = o.escenas.filter(c => c.tipo === 'celular');
     const ip = (E.red.ips || [])[0] || 'IP-de-esta-PC';
-    $('listaSrt').innerHTML = srt.length ? srt.map(c => `<div style="margin-bottom:8px"><b style="color:var(--tinta)">${esc(c.nombre)}</b><div class="codigo" style="font-size:13px;padding:6px 10px">srt://${esc(ip)}:${c.puerto}</div></div>`).join('')
+    const claveSrt = ip + srt.map(c => c.nombre + c.puerto).join('|');
+    if ($('listaSrt').dataset.clave !== claveSrt) $('listaSrt').dataset.clave = claveSrt, $('listaSrt').innerHTML = srt.length ? srt.map(c => `<div class="srt-fila"><b style="color:var(--tinta)">${esc(c.nombre)}</b>${botonCopiar('srt://' + ip + ':' + c.puerto)}</div>`).join('')
       : 'Agrega un celular con Añadir → Celular y aquí verás la dirección que debes poner en la app (Moblin o Larix).';
 
     // monitores
@@ -234,7 +242,7 @@
     $('escGraficos').innerHTML = items.length ? items.map(x => `<label><input type="checkbox" value="${esc(x.id)}" ${!p || p.includes(x.id) ? 'checked' : ''}><span class="n">${x.n}</span><span>${esc(x.txt)}</span></label>`).join('')
       : '<p class="nota">Todavía no hay banners ni logo. Crea uno con Añadir → Banner.</p>';
     $('escQuitar').hidden = false;
-    $('escQuitar').textContent = c && c.tipo ? 'Quitar cámara' : m ? (m.tipo === 'video' ? 'Quitar video' : 'Quitar foto') : 'Quitar escena';
+    $('escQuitar').ponerTexto(c && c.tipo ? 'Quitar cámara' : m ? (m.tipo === 'video' ? 'Quitar video' : 'Quitar foto') : 'Quitar escena');
     $('escMedio').hidden = !m;
     $('dlgEscena').showModal();
   }
@@ -243,11 +251,71 @@
     const todos = $('escGraficos').querySelectorAll('input').length;
     accion({ tipo: 'escenaPermitidos', escena: escenaAbierta, permitidos: marcados.length === todos ? null : marcados }).catch(() => {});
   };
-  $('escQuitar').onclick = () => {
-    if (escenaAbierta === E.obs.programa) return aviso('Esa escena está al aire. Primero saca otra al aire y después quítala.');
-    if (confirm(`¿Quitar la escena «${escenaAbierta}»? `)) accion({ tipo: 'quitarEscena', escena: escenaAbierta }).then(() => $('dlgEscena').close(), () => {});
-  };
+  mantener($('escQuitar'), () => accion({ tipo: 'quitarEscena', escena: escenaAbierta }), () => $('dlgEscena').close(),
+    () => escenaAbierta === E.obs.programa ? (aviso('Esa escena está al aire. Primero saca otra al aire y después quítala.'), false) : true);
   $('escMedio').onclick = () => { const m = medioDe(escenaAbierta); $('dlgEscena').close(); if (m) abrirMedio(m.id); };
+
+  // ---------- botones de vidrio ahumado (referencia del usuario: «Hold to Delete», «Liquid Copy», «Voice Note») ----------
+  // burbujitas que suben al terminar
+  function burbujas(el) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    for (let i = 0; i < 3; i++) {
+      const b = document.createElement('i'); b.className = 'burbuja';
+      b.style.cssText = `right:${6 + i * 9}px;--d:${i * 90}ms;--x:${(i - 1) * 6}px;--t:${5 + (i % 2) * 3}px`;
+      el.appendChild(b); setTimeout(() => b.remove(), 1400);
+    }
+  }
+  // «Mantén para borrar»: se llena de rojo mientras se mantiene apretado (1,2 s); si se suelta antes, vuelve.
+  // Reemplaza a la ventanita de «¿Seguro?».
+  function mantener(btn, hacer, despues, puede) {
+    let texto = btn.textContent.trim();
+    btn.ponerTexto = t => { texto = t; if (!ini && !hecho) btn.querySelector('.m-txt').textContent = t; btn.setAttribute('aria-label', `${t}: ${btn.dataset.texto.toLowerCase()}`); };
+    btn.innerHTML = `<span class="m-relleno"></span><span class="m-icono">${ICONO_BASURA}</span><span class="m-txt">${esc(texto)}</span><span class="m-pct" aria-hidden="true"></span>`;
+    btn.title = btn.dataset.texto; btn.setAttribute('aria-label', `${texto}: ${btn.dataset.texto.toLowerCase()}`);
+    const DUR = 1200; let ini = 0, raf = 0, hecho = false;
+    const pintar = p => { btn.style.setProperty('--p', (p * 100).toFixed(1) + '%'); btn.querySelector('.m-pct').textContent = p > 0.02 && p < 1 ? Math.round(p * 100) + '%' : ''; };
+    const paso = () => {
+      const p = Math.min(1, (performance.now() - ini) / DUR); pintar(p);
+      if (p < 1) { raf = requestAnimationFrame(paso); return; }
+      hecho = true; btn.classList.remove('apretando'); btn.classList.add('hecho');
+      btn.querySelector('.m-icono').innerHTML = ICONO_OK; btn.querySelector('.m-txt').textContent = btn.dataset.hecho; burbujas(btn);
+      Promise.resolve().then(hacer).then(() => setTimeout(() => { despues && despues(); reiniciar(); }, 650), () => reiniciar());
+    };
+    const empezar = () => {
+      if (hecho || btn.disabled || ini) return;
+      if (puede && !puede()) return;
+      ini = performance.now(); btn.classList.add('apretando'); btn.querySelector('.m-txt').textContent = btn.dataset.texto; raf = requestAnimationFrame(paso);
+    };
+    const soltar = () => {
+      if (hecho || !ini) return;
+      cancelAnimationFrame(raf); ini = 0; btn.classList.remove('apretando'); btn.querySelector('.m-txt').textContent = texto;
+      btn.classList.add('vuelve'); pintar(0); setTimeout(() => btn.classList.remove('vuelve'), 450);
+    };
+    function reiniciar() { hecho = false; ini = 0; btn.classList.remove('hecho', 'apretando'); pintar(0); btn.querySelector('.m-icono').innerHTML = ICONO_BASURA; btn.querySelector('.m-txt').textContent = texto; }
+    btn.addEventListener('pointerdown', e => { btn.setPointerCapture(e.pointerId); empezar(); });
+    btn.addEventListener('pointerup', soltar); btn.addEventListener('pointercancel', soltar); btn.addEventListener('lostpointercapture', soltar);
+    btn.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); empezar(); } });
+    btn.addEventListener('keyup', e => { if (e.key === 'Enter' || e.key === ' ') soltar(); });
+    btn.addEventListener('click', e => e.preventDefault());
+    btn.closest('dialog') && btn.closest('dialog').addEventListener('close', reiniciar);
+  }
+  // «Copiar»: un toque copia el texto; se llena de violeta, dice «Copiada» y sale la cápsula «Lista para pegar»
+  async function copiarTexto(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch {}
+    const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch {} a.remove(); return ok;
+  }
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-copiar]'); if (!b || b.classList.contains('copiando')) return;
+    const t = b.dataset.copiar;
+    if (!(await copiarTexto(t))) return aviso('No se pudo copiar. Escríbela a mano: ' + t, true);
+    b.classList.add('copiando');
+    setTimeout(() => {
+      b.classList.add('hecho'); b.querySelector('.m-icono').innerHTML = ICONO_OK; b.querySelector('.m-txt').textContent = 'Copiada';
+      const chip = document.createElement('span'); chip.className = 'chip-copia'; chip.innerHTML = `<i></i>Lista para pegar`; b.appendChild(chip); burbujas(b);
+    }, 380);
+    setTimeout(() => { b.classList.remove('copiando', 'hecho'); b.querySelector('.m-icono').innerHTML = ICONO_COPIAR; b.querySelector('.m-txt').textContent = t; b.querySelector('.chip-copia')?.remove(); }, 2200);
+  });
 
   // ---------- imágenes en vivo de OBS ----------
   let medioCuando = Date.now(), medioUltimo = '';   // cuándo llegó el último estado del motor (para calcular en qué segundo va el video)
@@ -880,7 +948,7 @@
     let h = '';
     if (r.puerto) {
       h = `<p>En el celular, abre <b>Moblin</b> o <b>Larix</b> y crea una transmisión SRT con esta dirección:</p>
-        ${ips.map(ip => `<div class="codigo">srt://${esc(ip)}:${r.puerto}</div>`).join('')}
+        ${ips.map(ip => botonCopiar('srt://' + ip + ':' + r.puerto)).join('')}
         <p class="nota">Modo «Caller», latencia 300 ms. Si hay varias direcciones, usa la del mismo WiFi que el celular.</p>`;
     } else if (r.lista) {
       h = r.opciones.length
@@ -935,7 +1003,7 @@
     accion({ tipo: 'medioAjustar', id: medioAbierto, [campo]: v }).catch(() => {});
   }; };
   interruptorMedio('medBucle', 'bucle'); interruptorMedio('medVolver', 'volver'); interruptorMedio('medCort', 'cortinilla');
-  $('medBorrar').onclick = () => { if (confirm('¿Borrar esta foto o video? ')) accion({ tipo: 'medioBorrar', id: medioAbierto }).then(() => $('dlgMedio').close(), () => {}); };
+  mantener($('medBorrar'), () => accion({ tipo: 'medioBorrar', id: medioAbierto }), () => $('dlgMedio').close());
   $('dlgMedio').addEventListener('close', () => { const v = $('medVista').querySelector('video'); if (v) v.pause(); });
   $('btnCortinilla').onclick = () => accion({ tipo: 'cortinilla' }).catch(() => {});
 
@@ -951,7 +1019,7 @@
   }
   $('btnNuevoBanner').onclick = () => abrirBanner(null);
   $('banGuardar').onclick = () => accion({ tipo: 'bannerGuardar', id: bannerEditando, nombre: $('banNombre').value, cargo: $('banCargo').value }).then(() => $('dlgBanner').close(), () => {});
-  $('banBorrar').onclick = () => { if (confirm('¿Borrar este banner?')) accion({ tipo: 'bannerBorrar', id: bannerEditando }).then(() => $('dlgBanner').close(), () => {}); };
+  mantener($('banBorrar'), () => accion({ tipo: 'bannerBorrar', id: bannerEditando }), () => $('dlgBanner').close());
 
   $('bannerAuto').onchange = () => accion({ tipo: 'bannerEstilo', auto: +$('bannerAuto').value }).catch(() => {});
 

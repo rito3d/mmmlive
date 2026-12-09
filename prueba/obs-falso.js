@@ -37,7 +37,7 @@ function manejar(tipo, d) {
     case 'GetSceneItemList': return { sceneItems: (st.items[d.sceneName] || []).map((n, i) => ({ sourceName: n, sceneItemId: i + 1 })) };
     case 'GetSceneTransitionList': return { transitions: st.transiciones, currentSceneTransitionName: st.transicion };
     case 'GetStreamStatus': return { outputActive: st.vivo, outputTimecode: st.vivo ? '00:01:23.456' : '00:00:00.000' };
-    case 'GetRecordStatus': return { outputActive: st.grabando };
+    case 'GetRecordStatus': return { outputActive: st.grabando, outputTimecode: '00:00:07.000' };
     case 'SetCurrentPreviewScene': if (!st.escenas.includes(d.sceneName)) throw [600, 'no escena']; st.previa = d.sceneName; evento('CurrentPreviewSceneChanged', { sceneName: d.sceneName }); return {};
     case 'SetCurrentSceneTransition': st.transicion = d.transitionName; return {};
     case 'SetCurrentSceneTransitionDuration': return {};
