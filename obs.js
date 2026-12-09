@@ -28,6 +28,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   const estado = {
     conectado: false, error: '', escenas: [], programa: '', previa: '',
     transiciones: [], audios: [], vivo: false, grabando: false, tiempo: '', lienzo: { ancho: 1920, alto: 1080 },
+    musicas: [],  // música de fondo: [{ nombre, estado, pos, dur }] para sus botones play/pausa
     medio: null   // video al aire: { estado: 'play'|'pausa'|'parado'|'fin', pos, dur } en milisegundos
   };
   let reintento = null, refrescando = null, leyendoAudio = null, anteriorPrograma = '';
@@ -172,21 +173,28 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   // video al aire: cada segundo se lee si está sonando, en qué segundo va y cuánto dura (para los botones play/pausa)
   const videoAlAire = () => { const m = (leerAjustes().medios || []).find(x => x.escena === estado.programa && x.tipo === 'video'); return m && m.fuente; };
   const ESTADOS_MEDIO = { OBS_MEDIA_STATE_PLAYING: 'play', OBS_MEDIA_STATE_PAUSED: 'pausa', OBS_MEDIA_STATE_STOPPED: 'parado', OBS_MEDIA_STATE_ENDED: 'fin', OBS_MEDIA_STATE_OPENING: 'play', OBS_MEDIA_STATE_BUFFERING: 'play' };
+  const leerEstadoMedio = async fuente => {
+    const r = await obs.call('GetMediaInputStatus', { inputName: fuente });
+    return { estado: ESTADOS_MEDIO[r.mediaState] || 'parado', pos: Math.max(0, r.mediaCursor || 0), dur: Math.max(0, r.mediaDuration || 0) };
+  };
   async function leerMedio() {
     const fuente = estado.conectado && videoAlAire();
     let nuevo = null;
-    if (fuente) {
-      try {
-        const r = await obs.call('GetMediaInputStatus', { inputName: fuente });
-        nuevo = { estado: ESTADOS_MEDIO[r.mediaState] || 'parado', pos: Math.max(0, r.mediaCursor || 0), dur: Math.max(0, r.mediaDuration || 0) };
-      } catch {}
+    if (fuente) { try { nuevo = await leerEstadoMedio(fuente); } catch {} }
+    // también la música o el audio de fondo (suena aunque no haya video al aire)
+    const musicas = [];
+    if (estado.conectado) for (const m of (leerAjustes().musicas || [])) {
+      try { musicas.push({ nombre: m.nombre, ...(await leerEstadoMedio(m.nombre)) }); } catch {}
     }
-    if (JSON.stringify(nuevo) !== JSON.stringify(estado.medio)) { estado.medio = nuevo; avisar(); }
+    if (JSON.stringify(nuevo) !== JSON.stringify(estado.medio) || JSON.stringify(musicas) !== JSON.stringify(estado.musicas)) {
+      estado.medio = nuevo; estado.musicas = musicas; avisar();
+    }
   }
   setInterval(() => { leerMedio().catch(() => {}); }, 1000);
-  async function controlMedio(accion, valor) {
+  // sin «fuente» manda al video al aire; con «fuente», a esa música de fondo
+  async function controlMedio(accion, valor, musica) {
     exige();
-    const fuente = videoAlAire(); if (!fuente) throw new Error('No hay ningún video al aire.');
+    const fuente = musica || videoAlAire(); if (!fuente) throw new Error('No hay ningún video al aire.');
     const A = { play: 'PLAY', pausa: 'PAUSE', reiniciar: 'RESTART', detener: 'STOP' };
     if (A[accion]) await obs.call('TriggerMediaInputAction', { inputName: fuente, mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_' + A[accion] });
     else if (accion === 'saltar') await obs.call('OffsetMediaInputCursor', { inputName: fuente, mediaCursorOffset: Math.round(+valor || 0) });

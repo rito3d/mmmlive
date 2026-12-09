@@ -60,6 +60,7 @@
 
     pintarEscenas();
     pintarVideo();
+    pintarMusica();
     pintarDestinosVivo();
     $('statCamaras').textContent = camaras().length;
 
@@ -249,6 +250,7 @@
   $('escMedio').onclick = () => { const m = medioDe(escenaAbierta); $('dlgEscena').close(); if (m) abrirMedio(m.id); };
 
   // ---------- imágenes en vivo de OBS ----------
+  let medioCuando = Date.now(), medioUltimo = '';   // cuándo llegó el último estado del motor (para calcular en qué segundo va el video)
   function cargarCaptura(img, escena, ancho) {
     return new Promise(ok => {
       if (!escena || !E.obs.conectado) return ok(false);
@@ -258,16 +260,19 @@
       n.src = `/api/captura?e=${encodeURIComponent(escena)}&w=${ancho}&t=${Date.now()}`;
     });
   }
-  // Un monitor (Próxima o Al aire). Los videos subidos se muestran desde el archivo:
-  // OBS no los reproduce hasta que salen al aire, así que su captura saldría negra.
+  // Un monitor (Próxima o Al aire). Los videos subidos se muestran desde el archivo, también en Al aire:
+  // así se ven fluidos (las fotos del motor llegan a pocas por segundo y con retraso).
+  // En Al aire el video del archivo sigue al del motor: play, pausa y el segundo en que va.
   async function pintarMonitor(id, escena, ancho, textoVacio) {
     const p = $(id), img = p.querySelector('img'), sin = p.querySelector('.sin');
     const medio = (E.medios || []).find(m => m.escena === escena && m.tipo === 'video');
     let video = p.querySelector('video:not(.nuevo)');
-    if (medio && escena !== E.obs.programa) {
-      const src = '/medios/' + encodeURIComponent(medio.archivo);
-      if (!video) { video = document.createElement('video'); video.muted = true; video.loop = true; video.autoplay = true; video.playsInline = true; p.insertBefore(video, sin); }
-      if (video.dataset.src !== src) { video.dataset.src = src; video.src = src; video.play().catch(() => {}); }
+    if (medio) {
+      const src = '/medios/' + encodeURIComponent(medio.archivo), alAire = id === 'monAire';
+      if (!video) { video = document.createElement('video'); video.muted = true; video.playsInline = true; p.insertBefore(video, sin); }
+      video.loop = !alAire || !!medio.bucle;
+      if (video.dataset.src !== src) { video.dataset.src = src; video.src = src; if (!alAire) video.play().catch(() => {}); }
+      if (alAire) seguirMotor(video);
       img.hidden = true; sin.hidden = true; return;
     }
     if (video) video.remove();
@@ -277,39 +282,63 @@
     if (bien) sin.hidden = true;
     else { img.hidden = true; sin.textContent = E.obs.conectado ? `Sin imagen de «${escena}»` : 'Esperando al motor de video…'; sin.hidden = false; }
   }
+  // el video de Al aire va al mismo segundo que el del motor (se corrige si se aleja más de medio segundo)
+  function seguirMotor(v) {
+    const m = E.obs.medio; if (!m) { if (v.paused) v.play().catch(() => {}); return; }
+    const pos = m.estado === 'play' ? m.pos + (Date.now() - medioCuando) : m.pos;
+    if (m.dur && Math.abs(v.currentTime * 1000 - pos) > 500 && v.readyState > 0) v.currentTime = Math.min(pos, m.dur) / 1000;
+    if (m.estado === 'play') { if (v.paused) v.play().catch(() => {}); } else if (!v.paused) v.pause();
+  }
   // Al cambiar lo que está al aire, la ventana Al aire pasa suave de la imagen anterior a la nueva
-  // (con transparencia, sin negro): empieza con lo último que se veía en Próxima y se funde.
+  // (con transparencia, sin negro): la imagen vieja se desvanece encima mientras la nueva ya se mueve.
   let aireAnterior = null, aireGracia = 0;
   function fundirAire() {
     const p = $('monAire'), prev = $('monPrevia'), dur = +((E.ajustes || {}).duracion) || 1000;
     p.querySelectorAll('.capa-fundido').forEach(c => c.remove());
-    const viejo = p.querySelector('img');
-    if (viejo && !viejo.hidden && viejo.src) {
-      const capa = viejo.cloneNode(); capa.className = 'capa-fundido'; capa.removeAttribute('hidden');
-      capa.style.animationDuration = dur + 'ms';
-      p.appendChild(capa);
-      capa.addEventListener('animationend', () => capa.remove());
+    const viejoVid = p.querySelector('video:not(.nuevo)'), viejo = p.querySelector('img');
+    let capa = null;
+    if (viejoVid && viejoVid.readyState >= 2) {   // lo que salía era un video: se congela su último cuadro
+      capa = document.createElement('canvas'); capa.width = viejoVid.videoWidth || 640; capa.height = viejoVid.videoHeight || 360;
+      try { capa.getContext('2d').drawImage(viejoVid, 0, 0, capa.width, capa.height); } catch { capa = null; }
+    } else if (viejo && !viejo.hidden && viejo.src) { capa = viejo.cloneNode(); capa.removeAttribute('hidden'); }
+    if (viejoVid) viejoVid.remove();
+    if (capa) {
+      capa.className = 'capa-fundido'; capa.style.animationDuration = dur + 'ms';
+      p.appendChild(capa); capa.addEventListener('animationend', () => capa.remove());
     }
-    // lo nuevo: lo que estaba en Próxima (foto o video desde el archivo), mientras el motor empieza a mandar imágenes
+    // lo nuevo, ya en movimiento: si es un video, sigue desde donde iba en Próxima; si es cámara o foto,
+    // se pone la última imagen de Próxima y enseguida siguen llegando las del motor
     const pv = prev.querySelector('video'), pi = prev.querySelector('img');
     p.querySelectorAll('video.nuevo').forEach(v => v.remove());
     if (pv && pv.src) {
-      const v = document.createElement('video'); v.className = 'nuevo'; v.muted = true; v.loop = true; v.playsInline = true;
-      v.src = pv.src; v.currentTime = pv.currentTime || 0; v.play().catch(() => {});
+      const v = document.createElement('video'); v.className = 'nuevo'; v.muted = true; v.playsInline = true;
+      v.src = pv.src; v.dataset.src = pv.dataset.src || ''; v.currentTime = pv.currentTime || 0; v.play().catch(() => {});
       p.insertBefore(v, p.querySelector('.sin')); if (viejo) viejo.hidden = true;
-    } else if (pi && !pi.hidden && pi.src && viejo) { viejo.src = pi.src; viejo.hidden = false; p.querySelector('.sin').hidden = true; }
-    aireGracia = Date.now() + dur + 900;
+      aireGracia = Date.now() + 1200;   // hasta que el motor diga en qué segundo va
+    } else {
+      if (pi && !pi.hidden && pi.src && viejo) { viejo.src = pi.src; viejo.hidden = false; p.querySelector('.sin').hidden = true; }
+      aireGracia = 0;
+    }
   }
-  async function bucleMonitores() {
+  // Próxima y Al aire se actualizan cada una por su lado (antes una esperaba a la otra)
+  function bucleAire() {
     if (E.obs.programa !== aireAnterior) { if (aireAnterior !== null && E.obs.programa) fundirAire(); aireAnterior = E.obs.programa; }
-    if (Date.now() > aireGracia) $('monAire').querySelectorAll('video.nuevo').forEach(v => v.remove());
-    if (!document.hidden) await Promise.all([
-      pintarMonitor('monPrevia', E.obs.previa, 480, 'Toca una escena para prepararla'),
-      Date.now() < aireGracia ? null : pintarMonitor('monAire', E.obs.programa, 640, 'Sin imagen')
-    ]);
-    // ~12 imágenes por segundo: se ve casi como video (si OBS está desconectado, espera más)
-    setTimeout(bucleMonitores, E.obs.conectado ? 40 : 1000);
+    const p = $('monAire');
+    if (Date.now() > aireGracia) p.querySelectorAll('video.nuevo').forEach(v => {
+      // el video que entró en el fundido se queda como el de Al aire (sin cortes)
+      if (!p.querySelector('video:not(.nuevo)') && (E.medios || []).some(m => m.escena === E.obs.programa && m.tipo === 'video')) { v.classList.remove('nuevo'); v.style.cssText = ''; }
+      else v.remove();
+    });
+    const sigue = () => setTimeout(bucleAire, E.obs.conectado ? 15 : 1000);
+    if (document.hidden || Date.now() < aireGracia) return sigue();
+    pintarMonitor('monAire', E.obs.programa, 640, 'Sin imagen').then(sigue, sigue);
   }
+  function buclePrevia() {
+    const sigue = () => setTimeout(buclePrevia, E.obs.conectado ? 40 : 1000);
+    if (document.hidden) return sigue();
+    pintarMonitor('monPrevia', E.obs.previa, 480, 'Toca una escena para prepararla').then(sigue, sigue);
+  }
+  function bucleMonitores() { bucleAire(); buclePrevia(); }
   // miniaturas de las escenas: una foto por segundo (las fotos y videos subidos se ven desde el archivo)
   async function bucleMiniaturas() {
     if (!document.hidden) for (const d of document.querySelectorAll('#escenas .escena[data-cap]')) {
@@ -481,7 +510,7 @@
   function conectar() {
     const es = new EventSource('/api/eventos');
     es.addEventListener('todo', e => { E = JSON.parse(e.data); pintar(); });
-    es.addEventListener('obs', e => { E.obs = JSON.parse(e.data); pintar(); });
+    es.addEventListener('obs', e => { E.obs = JSON.parse(e.data); const mm = JSON.stringify(E.obs.medio || null); if (mm !== medioUltimo) { medioUltimo = mm; medioCuando = Date.now(); } pintar(); });
     es.addEventListener('graficos', e => { E.graficos = JSON.parse(e.data); pintarGraficos(); });
     es.addEventListener('medios', e => { E.medios = JSON.parse(e.data); pintar(); });
     es.addEventListener('niveles', e => pintarNiveles(JSON.parse(e.data)));
@@ -550,6 +579,59 @@
   $('vidRiel').addEventListener('keydown', e => {
     const p = { ArrowLeft: -5000, ArrowRight: 5000 }[e.key]; if (!p) return;
     e.preventDefault(); accion({ tipo: 'medioControl', accion: 'saltar', valor: p }).catch(() => {});
+  });
+
+  // ---------- música o audio de fondo: play, pausa, atrás, adelante, detener ----------
+  // Sale en la columna del medio cuando hay alguna música. Con varias, tocar el nombre pasa a la siguiente.
+  let musElegida = '', musDato = null, musCuando = 0;
+  const musActual = () => (E.obs.musicas || []).find(m => m.nombre === musElegida) || null;
+  function pintarMusica() {
+    const lista = E.obs.musicas || [], c = $('ctlMusica');
+    if (!lista.some(m => m.nombre === musElegida)) musElegida = (lista.find(m => m.estado === 'play') || lista[0] || {}).nombre || '';
+    const m = musActual();
+    c.hidden = !m;
+    if (!m) { musDato = null; return; }
+    if (JSON.stringify(m) !== JSON.stringify(musDato)) { musDato = m; musCuando = Date.now(); }
+    const sonando = m.estado === 'play', b = $('musNombre');
+    b.querySelector('span').textContent = apodo(m.nombre);
+    b.classList.toggle('varias', lista.length > 1);
+    b.title = lista.length > 1 ? 'Toca para elegir otra música' : 'Música de fondo';
+    c.classList.toggle('sonando', sonando);
+    $('musPlay').setAttribute('aria-label', sonando ? 'Pausar la música' : 'Tocar la música');
+    $('musPlay').classList.toggle('apretado', !sonando);
+    relojMusica();
+  }
+  function relojMusica() {
+    const m = musDato; if (!m) return;
+    const pos = m.estado === 'play' ? Math.min(m.dur || Infinity, m.pos + (Date.now() - musCuando)) : m.pos;
+    const f = m.dur ? Math.max(0, Math.min(1, pos / m.dur)) : 0;
+    $('musPos').textContent = mmss(pos); $('musDur').textContent = m.dur ? mmss(m.dur) : '–:––';
+    $('musRiel').style.setProperty('--f', (f * 100).toFixed(2) + '%');
+    $('musRiel').setAttribute('aria-valuenow', String(Math.round(f * 100)));
+  }
+  setInterval(relojMusica, 250);
+  $('musNombre').onclick = () => {
+    const lista = E.obs.musicas || []; if (lista.length < 2) return;
+    const i = lista.findIndex(m => m.nombre === musElegida);
+    musElegida = lista[(i + 1) % lista.length].nombre; musDato = null; pintarMusica();
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-mus]'); if (!b) return;
+    const m = musActual(); if (!m) return;
+    const a = b.dataset.mus;
+    const orden = a === 'play' ? (m.estado === 'play' ? 'pausa' : 'play') : (a === 'atras' || a === 'adelante') ? 'saltar' : a;
+    const valor = a === 'atras' ? -10000 : a === 'adelante' ? 10000 : 0;
+    accion({ tipo: 'medioControl', fuente: m.nombre, accion: orden, valor }).catch(() => {});
+  });
+  $('musRiel').addEventListener('pointerdown', e => {
+    const m = musActual(); if (!m || !m.dur) return;
+    const r = $('musRiel').getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    musDato = { ...m, pos: f * m.dur }; musCuando = Date.now(); relojMusica();
+    accion({ tipo: 'medioControl', fuente: m.nombre, accion: 'ir', valor: f * m.dur }).catch(() => {});
+  });
+  $('musRiel').addEventListener('keydown', e => {
+    const p = { ArrowLeft: -5000, ArrowRight: 5000 }[e.key], m = musActual(); if (!p || !m) return;
+    e.preventDefault(); accion({ tipo: 'medioControl', fuente: m.nombre, accion: 'saltar', valor: p }).catch(() => {});
   });
 
   // doble clic en el nombre de una escena: se cambia ahí mismo (Enter guarda, Esc cancela)

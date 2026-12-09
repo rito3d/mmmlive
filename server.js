@@ -204,7 +204,17 @@ async function accion(a) {
       if (graficos.escenas && graficos.escenas[viejo]) { graficos.escenas[nuevo] = graficos.escenas[viejo]; delete graficos.escenas[viejo]; guardarGraficos(); enviar('graficos', graficos); }
       return {};
     }
-    case 'medioControl': await obs.controlMedio(String(a.accion || ''), +a.valor || 0); return {};
+    case 'medioControl': {
+      // a.fuente = nombre de una música de fondo; sin él, el video al aire.
+      // En la música, play/pausa también la activan/silencian en el mezclador (como el botón del parlante)
+      const acc = String(a.accion || ''), fuente = limpio(a.fuente, 200);
+      const musica = fuente && (ajustes.musicas || []).some(m => m.nombre === fuente) ? fuente : '';
+      if (fuente && !musica) throw new Error('Esa música ya no está.');
+      if (musica && (acc === 'play' || acc === 'reiniciar')) await obs.mudoAudio(musica, false);
+      await obs.controlMedio(acc, +a.valor || 0, musica);
+      if (musica && (acc === 'pausa' || acc === 'detener')) await obs.mudoAudio(musica, true);
+      return {};
+    }
     case 'quitarEscena': {   // cámara, foto, video o escena suelta
       const nombre = limpio(a.escena, 200);
       const m = ajustes.medios.find(x => x.escena === nombre);

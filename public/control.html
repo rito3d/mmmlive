@@ -70,6 +70,17 @@
                 <button class="ctl" data-vid="detener" title="Detener" aria-label="Detener"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/></svg></button>
               </div>
             </div>
+            <div class="ctl-video ctl-musica" id="ctlMusica" role="group" aria-label="Controles de la música de fondo" hidden>
+              <button class="mus-nombre" id="musNombre" title="Música de fondo"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M9 17.5V6.2a1 1 0 0 1 .8-1l9-1.9a1 1 0 0 1 1.2 1v11.2"/><circle cx="6.5" cy="17.5" r="2.8"/><circle cx="17.5" cy="15.5" r="2.8"/></svg><span></span><i aria-hidden="true">⇄</i><em><b id="musPos">0:00</b> / <b id="musDur">0:00</b></em></button>
+              <div class="ctl-tiempo"><div class="ctl-riel" id="musRiel" role="slider" tabindex="0" aria-label="Posición de la música" aria-valuemin="0" aria-valuemax="100"><i></i><b></b></div></div>
+              <div class="ctl-botones">
+                <button class="ctl" data-mus="reiniciar" title="Desde el principio" aria-label="Música desde el principio"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v5h5"/></svg></button>
+                <button class="ctl" data-mus="atras" title="10 segundos atrás" aria-label="Música 10 segundos atrás"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="4" y="5" width="2.6" height="14" rx="1.2"/><path d="M19 5.6v12.8a1 1 0 0 1-1.5.9L8.6 12.9a1 1 0 0 1 0-1.8l8.9-6.4a1 1 0 0 1 1.5.9z"/></svg></button>
+                <button class="ctl grande" data-mus="play" id="musPlay" title="Play / pausa" aria-label="Play"><svg class="i-pausa" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="2"/><rect x="14" y="4.5" width="4" height="15" rx="2"/></svg><svg class="i-play" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.3v13.4a1 1 0 0 0 1.5.9l10.6-6.7a1 1 0 0 0 0-1.8L9.5 4.4A1 1 0 0 0 8 5.3z"/></svg></button>
+                <button class="ctl" data-mus="adelante" title="10 segundos adelante" aria-label="Música 10 segundos adelante"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="17.4" y="5" width="2.6" height="14" rx="1.2"/><path d="M5 5.6v12.8a1 1 0 0 0 1.5.9l8.9-6.4a1 1 0 0 0 0-1.8L6.5 4.7A1 1 0 0 0 5 5.6z"/></svg></button>
+                <button class="ctl" data-mus="detener" title="Detener (vuelve al principio)" aria-label="Detener la música"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/></svg></button>
+              </div>
+            </div>
             <button class="pildora negro" data-trans="corte" title="Tecla Enter">Corte</button>
             <button class="pildora verde" id="btnTrans" title="Tecla Espacio"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Transición</button>
             <button class="pildora cortina" id="btnCortinilla" title="Primero marca una foto o un video como cortinilla">Cortinilla</button>
