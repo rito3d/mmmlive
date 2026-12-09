@@ -546,3 +546,27 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .escena .quitar:hover:not(:disabled) { transform: scale(1.12); background: #fff; }
 .escena.aire .quitar { display: none; }
 @media (hover: none) { .escena .quitar { opacity: .9; } }
+
+/* 0.7.6: Corte, Transición y Cortinilla en relieve suave gris claro (referencia del usuario: botones neumórficos) */
+.centro .pildora, .centro .pildora[data-trans="corte"], .centro #btnTrans, .centro #btnCortinilla {
+  height: 38px; border: 0; border-radius: 19px; color: #5f6475; text-shadow: 0 1px 0 rgba(255,255,255,.8);
+  font: 600 14px Outfit, sans-serif; letter-spacing: .01em;
+  background: linear-gradient(145deg, #f3f4f8, #e3e5eb);
+  box-shadow: 6px 6px 12px rgba(150,156,175,.45), -6px -6px 12px rgba(255,255,255,.95), inset 0 1px 0 rgba(255,255,255,.8);
+  transition: box-shadow .2s, transform .15s, color .2s; }
+.centro .pildora::before { display: none; }
+.centro .pildora svg { color: #7c3aed; }
+.centro .pildora:hover:not(:disabled) { filter: none; color: #3a3f52;
+  box-shadow: 8px 8px 16px rgba(150,156,175,.5), -7px -7px 14px #fff, inset 0 1px 0 rgba(255,255,255,.9); }
+.centro .pildora:active:not(:disabled), .centro .pildora.disparo { transform: none; animation: none; color: #3a3f52;
+  background: linear-gradient(145deg, #e3e5eb, #f1f2f6);
+  box-shadow: inset 4px 4px 9px rgba(150,156,175,.5), inset -4px -4px 9px rgba(255,255,255,.95); }
+.centro .pildora:disabled { color: #a9adbb; text-shadow: none; opacity: 1; background: #eceef2;
+  box-shadow: 3px 3px 7px rgba(150,156,175,.3), -3px -3px 7px rgba(255,255,255,.9); }
+.centro { gap: 12px; padding: 2px 4px 6px; }
+.centro .pildora, .centro .pildora[data-trans="corte"], .centro #btnTrans, .centro #btnCortinilla { height: 33px; border-radius: 17px; }
+.centro { gap: 9px; }
+.centro .pildora, .centro .pildora[data-trans="corte"], .centro #btnTrans, .centro #btnCortinilla { height: 31px; }
+.centro { gap: 8px; }
+.tira { padding-top: 2px; padding-bottom: 2px; }
+.tira .fader { height: 28px; }
