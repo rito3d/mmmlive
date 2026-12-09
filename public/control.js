@@ -385,8 +385,6 @@
   const pctVu = v => v > 0 ? Math.max(0, Math.min(100, (20 * Math.log10(v) + 60) / 60 * 100)) : 0;
   function pintarNiveles(n) {
     const mz = n.__mezcla || [0, 0];
-    $('vuL').style.setProperty('--n', pctVu(mz[0]) + '%');
-    $('vuR').style.setProperty('--n', pctVu(mz[1]) + '%');
     document.querySelectorAll('#mezclador .tira').forEach(d => {
       const v = n[d.dataset.audio] || 0;
       d.style.setProperty('--nivel', (v > 0 ? dbAPos(20 * Math.log10(v)) : 0) + '%');
@@ -410,7 +408,6 @@
       if (si) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     $('vistaVivo').hidden = v !== 'vivo';
-    $('vistaAudio').hidden = v !== 'audio';
     $('tituloVista').textContent = v === 'audio' ? 'Audio' : 'Transmisión en vivo';
     $('franjaTexto').textContent = v === 'audio' ? 'AUDIO' : 'EN VIVO';
   }
