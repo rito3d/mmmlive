@@ -292,33 +292,44 @@
   const textoDb = db => db <= -60 ? 'Silencio' : (db > 0 ? '+' : '') + db.toFixed(1).replace('.', ',') + ' dB';
   const ICONO_MUDO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   const ICONO_SONIDO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
-  const ESCALA = [6, 0, -10, -20, -30, -40, -60];
   let moviendo = null;   // canal que el usuario está arrastrando (no se repinta)
   const visiblesAudio = () => (E.obs.audios || []).filter(a => a.visible);
+  // color del riel en ese punto: magenta → violeta → azul (como la referencia del usuario)
+  const COLORES_RIEL = [[224, 16, 200], [124, 58, 237], [30, 120, 240]];
+  function colorRiel(f) {
+    const t = Math.max(0, Math.min(1, f)) * 2, i = Math.min(1, Math.floor(t)), k = t - i;
+    const c = COLORES_RIEL[i].map((v, j) => Math.round(v + (COLORES_RIEL[i + 1][j] - v) * k));
+    return `rgb(${c.join(',')})`;
+  }
+  const apodo = nombre => ((E.ajustes || {}).audioApodos || {})[nombre] || nombre;
   function ponerFader(tira, db) {
     const p = dbAPos(db);
-    tira.style.setProperty('--vol', p + '%'); tira.style.setProperty('--vol-n', p / 100);
+    tira.style.setProperty('--vol', p + '%'); tira.style.setProperty('--punto', colorRiel(p / 100));
     const f = tira.querySelector('.fader');
     f.setAttribute('aria-valuenow', String(db)); f.setAttribute('aria-valuetext', textoDb(db));
-    tira.querySelector('.globo').textContent = textoDb(db);
+    const v = tira.querySelector('.valor');
+    v.innerHTML = db <= -60 ? '<span>Silencio</span>' : `${(db > 0 ? '+' : '') + db.toFixed(1).replace('.', ',')}<small>dB</small>`;
   }
   function pintarAudio() {
     const cont = $('mezclador'), o = E.obs, au = visiblesAudio();
     $('btnNuevoAudio').disabled = !o.conectado;
-    const claves = (o.conectado ? 'c' : 'd') + au.map(a => a.nombre + a.propio + a.tipo).join('|');
-    if (cont.dataset.claves !== claves) {
+    const claves = (o.conectado ? 'c' : 'd') + au.map(a => a.nombre + a.propio + a.tipo + '>' + apodo(a.nombre)).join('|');
+    if (cont.dataset.claves !== claves && !cont.querySelector('.apodo-input')) {
       cont.dataset.claves = claves;
       cont.innerHTML = !o.conectado ? '<div class="vacio">Esperando al motor de video…</div>'
         : !au.length ? '<div class="vacio">Todavía no hay canales. Toca «+ Agregar audio» y elige tu micrófono o tu consola.</div>'
         : au.map(a => `<div class="tira" data-audio="${esc(a.nombre)}">
-            <button class="enlace ocultar" data-ocultaraudio="${esc(a.nombre)}" aria-label="Quitar ${esc(a.nombre)} del mezclador" title="Quitar del mezclador">×</button>
-            <div class="fader" role="slider" tabindex="0" aria-label="Volumen de ${esc(a.nombre)}" aria-valuemin="-60" aria-valuemax="6">
-              <div class="escala" aria-hidden="true">${ESCALA.map(d => `<span style="bottom:${dbAPos(d)}%">${d > 0 ? '+' + d : d}</span>`).join('')}</div>
-              <div class="riel"><i class="vol"></i><i class="medidor"></i></div>
-              <div class="perilla"><span class="globo"></span></div>
+            <div class="tira-nombre">
+              <button class="apodo" data-apodo="${esc(a.nombre)}" title="Toca para cambiar el nombre">${esc(apodo(a.nombre))}<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+              <small>${esc(NOMBRES_AUDIO[a.tipo] || 'Audio')}</small>
             </div>
             <button class="b mudo" data-mudo="${esc(a.nombre)}"></button>
-            <div class="tira-pie"><b title="${esc(a.nombre)}">${esc(a.nombre)}</b><small>${esc(NOMBRES_AUDIO[a.tipo] || 'Audio')}</small></div>
+            <div class="fader" role="slider" tabindex="0" aria-label="Volumen de ${esc(apodo(a.nombre))}" aria-valuemin="-60" aria-valuemax="6">
+              <div class="riel"><i class="fondo"></i><i class="vol"></i><i class="medidor"></i><i class="cero" title="0 dB"></i></div>
+              <div class="bola"><i></i></div>
+            </div>
+            <div class="valor"></div>
+            <button class="enlace ocultar" data-ocultaraudio="${esc(a.nombre)}" aria-label="Quitar ${esc(apodo(a.nombre))} del mezclador" title="Quitar del mezclador">×</button>
           </div>`).join('');
       cont.querySelectorAll('.tira').forEach(prepararFader);
     }
@@ -326,23 +337,40 @@
       const a = au.find(x => x.nombre === d.dataset.audio); if (!a) return;
       d.classList.toggle('apagado', a.mudo);
       const m = d.querySelector('.mudo');
-      m.innerHTML = a.mudo ? ICONO_MUDO + '<span>Silenciado</span>' : ICONO_SONIDO + '<span>Sonando</span>';
-      m.setAttribute('aria-label', a.mudo ? `Activar ${a.nombre}` : `Silenciar ${a.nombre}`);
+      m.innerHTML = a.mudo ? ICONO_MUDO : ICONO_SONIDO;
+      m.title = a.mudo ? 'Silenciado: toca para activar' : 'Sonando: toca para silenciar';
+      m.setAttribute('aria-label', a.mudo ? `Activar ${apodo(a.nombre)}` : `Silenciar ${apodo(a.nombre)}`);
       if (d !== moviendo) ponerFader(d, a.db);
     });
   }
-  // la perilla se arrastra con el mouse, el dedo o el lápiz; también con las flechas del teclado
+  // cambiar el nombre de un canal: se escribe ahí mismo; Enter guarda, Esc cancela
+  function editarApodo(btn) {
+    const nombre = btn.dataset.apodo, inp = document.createElement('input');
+    inp.className = 'apodo-input'; inp.value = apodo(nombre); inp.maxLength = 40; inp.setAttribute('aria-label', 'Nombre del canal');
+    btn.replaceWith(inp); inp.focus(); inp.select();
+    let hecho = false;
+    const terminar = guardar => {
+      if (hecho) return; hecho = true;
+      const v = inp.value.trim();
+      inp.remove(); $('mezclador').dataset.claves = '';
+      if (guardar && v !== apodo(nombre)) accion({ tipo: 'audioApodo', nombre, apodo: v || nombre }).catch(() => {});
+      pintarAudio();
+    };
+    inp.onkeydown = e => { if (e.key === 'Enter') terminar(true); if (e.key === 'Escape') terminar(false); };
+    inp.onblur = () => terminar(true);
+  }
+  // la bola se arrastra de lado con el mouse, el dedo o el lápiz; también con las flechas del teclado
   function prepararFader(tira) {
     const nombre = tira.dataset.audio, f = tira.querySelector('.fader'), riel = tira.querySelector('.riel');
     let espera = null, db = 0;
     const enviarDb = () => { clearTimeout(espera); espera = setTimeout(() => accion({ tipo: 'audioVolumen', nombre, db }).catch(() => {}), 50); };
-    const desdeY = y => {
+    const desdeX = x => {
       const r = riel.getBoundingClientRect();
-      const p = Math.max(0, Math.min(100, (r.bottom - y) / r.height * 100));
+      const p = Math.max(0, Math.min(100, (x - r.left) / r.width * 100));
       db = posADb(Math.round(p)); ponerFader(tira, db); enviarDb();
     };
-    f.onpointerdown = e => { moviendo = tira; f.setPointerCapture(e.pointerId); tira.classList.add('tocando'); desdeY(e.clientY); };
-    f.onpointermove = e => { if (moviendo === tira) desdeY(e.clientY); };
+    f.onpointerdown = e => { moviendo = tira; f.setPointerCapture(e.pointerId); tira.classList.add('tocando'); desdeX(e.clientX); };
+    f.onpointermove = e => { if (moviendo === tira) desdeX(e.clientX); };
     f.onpointerup = f.onpointercancel = () => { moviendo = null; tira.classList.remove('tocando'); };
     f.ondblclick = () => { db = 0; ponerFader(tira, 0); enviarDb(); };
     f.onkeydown = e => {
@@ -448,6 +476,7 @@
     }
     if (t.dataset.arco !== undefined) { const d = t.closest('.escena'); return arco(d, !d.classList.contains('abierto')); }
     if (t.dataset.arcosig !== undefined) { const d = t.closest('.escena'), n = d.querySelectorAll('.gb[data-egraf]').length; d.dataset.pag = (+(d.dataset.pag || 0) + 1) % Math.ceil(n / (ARCO_MAX - 1)); colocarArco(d); return arco(d, true); }
+    if (t.dataset.apodo) return editarApodo(t);
     if (t.dataset.egraf) return accion({ tipo: 'escenaGrafico', escena: t.dataset.eesc, grafico: t.dataset.egraf }).catch(() => {});
     if (t.dataset.opciones) return abrirEscena(t.dataset.opciones);
     if (t.dataset.efecto) { efecto = t.dataset.efecto; try { localStorage.setItem('mmmlive.efecto', efecto); } catch {} return pintarEfecto(); }

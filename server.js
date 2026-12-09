@@ -91,7 +91,7 @@ function estadoCompleto() {
   const em = ajustes.emision || {};
   return { arranque: arr.estado || '', progreso: arr.progreso || 0, obs: obs.estado, graficos, medios: ajustes.medios,
     ajustes: { obsUrl: ajustes.obsUrl, hayClave: !!ajustes.obsClave, duracion: ajustes.duracion, obsAuto: ajustes.obsAuto !== false, motor: ajustes.motor || 'mmmlive',
-      emision: { servicio: em.servicio || 'youtube', servidor: em.servidor || '', hayClave: !!em.clave } },
+      emision: { servicio: em.servicio || 'youtube', servidor: em.servidor || '', hayClave: !!em.clave }, audioApodos: ajustes.audioApodos || {} },
     red: red(), version: VERSION };
 }
 function red() {
@@ -154,6 +154,11 @@ async function accion(a) {
     case 'audioVolumen': await obs.volumenAudio(limpio(a.nombre, 200), +a.db); return {};
     case 'audioVer': await obs.verAudio(limpio(a.nombre, 200), !!a.ver); return {};
     case 'audioMudo': await obs.mudoAudio(limpio(a.nombre, 200), !!a.mudo); return {};
+    case 'audioApodo': {   // nombre que el usuario le pone a un canal (solo en MMMlive; el canal de OBS no cambia)
+      const nombre = limpio(a.nombre, 200), apodo = limpio(a.apodo, 40), ap = { ...(ajustes.audioApodos || {}) };
+      if (apodo && apodo !== nombre) ap[nombre] = apodo; else delete ap[nombre];
+      guardarAjustes({ audioApodos: ap }); enviar('todo', estadoCompleto()); return {};
+    }
     case 'agregarAudio': return obs.agregarAudio(limpio(a.nombre, 40));
     case 'quitarAudio': await obs.quitarAudio(limpio(a.nombre, 200)); return {};
     case 'obsAuto': guardarAjustes({ obsAuto: !!a.valor }); return {};
