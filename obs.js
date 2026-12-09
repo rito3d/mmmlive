@@ -87,11 +87,19 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   obs.on('InputVolumeMeters', ({ inputs }) => {
     if (!alNiveles) return;
     const n = {};
+    // __mezcla = [izquierda, derecha]: lo más alto de los canales que suenan (para las barras del centro)
+    let izq = 0, der = 0;
     for (const i of inputs || []) {
       let pico = 0;
-      for (const canal of i.inputLevelsMul || []) pico = Math.max(pico, canal[1] || 0);
+      const canales = i.inputLevelsMul || [];
+      for (const canal of canales) pico = Math.max(pico, canal[1] || 0);
       n[i.inputName] = Math.round(pico * 1000) / 1000;
+      const a = estado.audios.find(x => x.nombre === i.inputName);
+      if (a && a.mudo) continue;
+      izq = Math.max(izq, (canales[0] || [])[1] || 0);
+      der = Math.max(der, (canales[1] || canales[0] || [])[1] || 0);
     }
+    n.__mezcla = [Math.round(izq * 1000) / 1000, Math.round(der * 1000) / 1000];
     try { alNiveles(n); } catch {}
   });
 

@@ -55,36 +55,16 @@
     vivo.disabled = !o.conectado;
     const gr = $('btnGrabar'); gr.classList.toggle('on', !!o.grabando); gr.disabled = !o.conectado;
     gr.querySelector('span').textContent = o.grabando ? 'Grabando' : 'Grabar';
-    document.querySelectorAll('[data-trans], .agregar button').forEach(b => b.disabled = !o.conectado);
+    document.querySelectorAll('[data-trans], #btnTrans, [data-clase], #anadirMedio, #anadirAudio').forEach(b => b.disabled = !o.conectado);
 
-    // cámaras
-    const lista = $('listaCamaras');
-    const cams = camaras();
-    const clavesCam = (o.conectado ? 'c' : 'd') + (o.error || '') + cams.map(c => c.nombre + '|' + infoCamara(c) + '|' + (c.tipo || '')).join('\n');
-    if (lista.dataset.claves !== clavesCam) {
-      lista.dataset.claves = clavesCam;
-      if (!o.conectado) lista.innerHTML = `<div class="vacio">${esc(o.conectado ? '' : 'Esperando al motor de video…')}</div>`;
-      else if (!cams.length) lista.innerHTML = '<div class="vacio">Todavía no hay cámaras. Agrega una abajo.</div>';
-      else lista.innerHTML = cams.map((c, i) => `<div class="fila-cam">
-        <button class="b camara" data-escena="${esc(c.nombre)}">
-          <span class="miniatura"><img alt="" hidden><span class="ic" style="background:${BADGES[i % 4]}">${i + 1}</span></span>
-          <span class="txt"><b>${esc(c.nombre)}</b><small>${esc(infoCamara(c))}</small><span class="est"></span></span>
-        </button>
-        ${c.tipo ? `<button class="enlace quitar" data-quitar="${esc(c.nombre)}" aria-label="Quitar ${esc(c.nombre)}" title="Quitar">×</button>` : ''}
-      </div>`).join('');
-    }
-    lista.querySelectorAll('.camara').forEach(b => {
-      const cls = b.dataset.escena === o.programa ? 'aire' : b.dataset.escena === o.previa ? 'prox' : '';
-      b.classList.toggle('aire', cls === 'aire'); b.classList.toggle('prox', cls === 'prox');
-      b.querySelector('.est').textContent = cls === 'aire' ? 'Al aire' : cls === 'prox' ? 'Próxima' : '';
-    });
+    pintarEscenas();
     $('statCamaras').textContent = camaras().length;
 
     // celulares SRT
     const srt = o.escenas.filter(c => c.tipo === 'celular');
     const ip = (E.red.ips || [])[0] || 'IP-de-esta-PC';
     $('listaSrt').innerHTML = srt.length ? srt.map(c => `<div style="margin-bottom:8px"><b style="color:var(--tinta)">${esc(c.nombre)}</b><div class="codigo" style="font-size:13px;padding:6px 10px">srt://${esc(ip)}:${c.puerto}</div></div>`).join('')
-      : 'Agrega un celular con «+ Celular» y aquí verás la dirección que debes poner en la app (Moblin o Larix).';
+      : 'Agrega un celular con Añadir → Celular y aquí verás la dirección que debes poner en la app (Moblin o Larix).';
 
     // monitores
     $('nomPrevia').textContent = o.previa || '';
@@ -113,6 +93,7 @@
       </div>`).join('') || '<div class="vacio">Sin banners. Crea uno con «+ Nuevo banner».</div>';
     document.querySelectorAll('[data-estilo]').forEach(b => b.classList.toggle('sel', b.dataset.estilo === (g.estiloBanner || 'dorado')));
     $('bannerAuto').value = String(g.bannerAuto || 0);
+    pintarEscenas();
     const l = g.logo || {};
     $('logoOn').setAttribute('aria-pressed', l.visible ? 'true' : 'false');
     document.querySelectorAll('[data-esq]').forEach(b => b.classList.toggle('sel', b.dataset.esq === l.esquina));
@@ -135,25 +116,83 @@
   }
 
   function pintarMedios() {
-    const o = E.obs, cont = $('medios'), ms = E.medios || [];
+    const o = E.obs, ms = E.medios || [];
     $('btnCortinilla').disabled = !o.conectado || !ms.some(m => m.cortinilla);
-    const claves = ms.map(m => m.id + m.nombre + m.cortinilla).join('|');
+  }
+
+  // ---------- escenas (abajo de las ventanas, como en vMix) ----------
+  const escenas = () => E.obs.escenas || [];
+  const medioDe = n => (E.medios || []).find(m => m.escena === n);
+  const grafEscena = n => ((E.graficos.escenas || {})[n]) || { permitidos: null, activos: [] };
+  // botoncitos de una escena: los banners que puede tener (1, 2, 3…) y M = logo mosca
+  function botonesGraficos(n) {
+    const g = E.graficos, p = grafEscena(n).permitidos;
+    const lista = g.banners.map((b, i) => ({ id: b.id, txt: String(i + 1), titulo: `Banner ${i + 1}: ${b.nombre}` }));
+    if (g.logo && g.logo.archivo) lista.push({ id: 'logo', txt: 'M', titulo: 'Logo mosca' });
+    return p ? lista.filter(x => p.includes(x.id)) : lista;
+  }
+  function pintarEscenas() {
+    const cont = $('escenas'), o = E.obs, es = escenas();
+    const claves = (o.conectado ? 'c' : 'd') + es.map(c => {
+      const m = medioDe(c.nombre);
+      return c.nombre + '|' + (m ? m.archivo : '') + '|' + botonesGraficos(c.nombre).map(x => x.id + x.titulo).join(',');
+    }).join('\n');
     if (cont.dataset.claves !== claves) {
       cont.dataset.claves = claves;
-      cont.innerHTML = ms.length ? ms.map(m => `<div class="medio" data-medio="${esc(m.id)}">
-          <button class="toca" data-escena="${esc(m.escena)}" aria-label="Preparar ${esc(m.nombre)}">
-            ${m.tipo === 'video' ? `<video src="/medios/${encodeURIComponent(m.archivo)}#t=0.5" muted preload="metadata"></video>` : `<img src="/medios/${encodeURIComponent(m.archivo)}" alt="" loading="lazy">`}
-            <span class="tipo ${m.cortinilla ? 'cort' : ''}">${m.cortinilla ? 'Cortinilla' : m.tipo === 'video' ? 'Video' : 'Foto'}</span>
-            <span class="etq">${esc(m.nombre)}</span>
-          </button>
-          <button class="mas" data-ajustar="${esc(m.id)}" aria-label="Opciones de ${esc(m.nombre)}">⋯</button>
-        </div>`).join('') : '<div class="vacio" style="grid-column:1/-1">Sube una intro, una foto de ofrendas o una cortinilla.</div>';
+      if (!o.conectado) cont.innerHTML = '<div class="vacio">Esperando al motor de video…</div>';
+      else if (!es.length) cont.innerHTML = '<div class="vacio">Todavía no hay escenas. Pasa el mouse por la barra de la izquierda y usa Añadir.</div>';
+      else cont.innerHTML = es.map((c, i) => {
+        const m = medioDe(c.nombre), n = esc(c.nombre);
+        const vista = m ? (m.tipo === 'video' ? `<video src="/medios/${encodeURIComponent(m.archivo)}#t=0.5" muted preload="metadata"></video>` : `<img src="/medios/${encodeURIComponent(m.archivo)}" alt="" loading="lazy">`) : '<img alt="" hidden>';
+        return `<div class="escena" data-nombre="${n}"${m ? '' : ' data-cap="1"'}>
+          <div class="caja">
+            <button class="toca" data-escenatoca="${n}" aria-label="${n}">${vista}<span class="num">${i + 1}</span></button>
+            <button class="mas" data-opciones="${n}" aria-label="Opciones de ${n}" title="Opciones">⋯</button>
+            <div class="grafs">${botonesGraficos(c.nombre).map(x => `<button class="gb" data-egraf="${esc(x.id)}" data-eesc="${n}" title="${esc(x.titulo)}" aria-label="${esc(x.titulo)}">${x.txt}</button>`).join('')}</div>
+          </div>
+          <div class="nom"><span title="${n}">${n}</span><small></small></div>
+        </div>`;
+      }).join('');
     }
-    cont.querySelectorAll('.medio').forEach(d => {
-      const m = ms.find(x => x.id === d.dataset.medio); if (!m) return;
-      d.classList.toggle('aire', m.escena === o.programa); d.classList.toggle('prox', m.escena === o.previa);
+    cont.querySelectorAll('.escena').forEach(d => {
+      const n = d.dataset.nombre, aire = n === o.programa, prox = !aire && n === o.previa;
+      d.classList.toggle('aire', aire); d.classList.toggle('prox', prox);
+      d.querySelector('small').textContent = aire ? 'Al aire' : prox ? 'Próxima' : '';
+      const act = grafEscena(n).activos;
+      d.querySelectorAll('.gb').forEach(b => { const si = act.includes(b.dataset.egraf); b.classList.toggle('on', si); b.setAttribute('aria-pressed', String(si)); });
     });
   }
+  // efecto que usa el botón «Transición» (se recuerda en esta PC o tableta)
+  let efecto = 'fundido';
+  try { efecto = localStorage.getItem('mmmlive.efecto') || 'fundido'; } catch {}
+  const pintarEfecto = () => document.querySelectorAll('[data-efecto]').forEach(b => b.classList.toggle('sel', b.dataset.efecto === efecto));
+  pintarEfecto();
+  const hacerTransicion = () => accion({ tipo: 'transicion', transicion: efecto }).catch(() => {});
+  $('btnTrans').onclick = hacerTransicion;
+
+  // opciones de una escena: qué banners y logo puede tener
+  let escenaAbierta = null;
+  function abrirEscena(n) {
+    escenaAbierta = n;
+    const g = E.graficos, p = grafEscena(n).permitidos, m = medioDe(n), c = escenas().find(x => x.nombre === n);
+    $('escTitulo').textContent = n;
+    const items = g.banners.map((b, i) => ({ id: b.id, n: String(i + 1), txt: b.nombre + (b.cargo ? ' · ' + b.cargo : '') }));
+    if (g.logo && g.logo.archivo) items.push({ id: 'logo', n: 'M', txt: 'Logo mosca' });
+    $('escGraficos').innerHTML = items.length ? items.map(x => `<label><input type="checkbox" value="${esc(x.id)}" ${!p || p.includes(x.id) ? 'checked' : ''}><span class="n">${x.n}</span><span>${esc(x.txt)}</span></label>`).join('')
+      : '<p class="nota">Todavía no hay banners ni logo. Crea uno con Añadir → Banner.</p>';
+    $('escQuitar').hidden = !(c && c.tipo);
+    $('escMedio').hidden = !m;
+    $('dlgEscena').showModal();
+  }
+  $('escGraficos').onchange = () => {
+    const marcados = [...$('escGraficos').querySelectorAll('input')].filter(i => i.checked).map(i => i.value);
+    const todos = $('escGraficos').querySelectorAll('input').length;
+    accion({ tipo: 'escenaPermitidos', escena: escenaAbierta, permitidos: marcados.length === todos ? null : marcados }).catch(() => {});
+  };
+  $('escQuitar').onclick = () => {
+    if (confirm(`¿Quitar la cámara «${escenaAbierta}»? `)) accion({ tipo: 'quitarCamara', escena: escenaAbierta }).then(() => $('dlgEscena').close(), () => {});
+  };
+  $('escMedio').onclick = () => { const m = medioDe(escenaAbierta); $('dlgEscena').close(); if (m) abrirMedio(m.id); };
 
   // ---------- imágenes en vivo de OBS ----------
   function cargarCaptura(img, escena, ancho) {
@@ -186,17 +225,16 @@
   }
   async function bucleMonitores() {
     if (!document.hidden) await Promise.all([
-      pintarMonitor('monPrevia', E.obs.previa, 480, 'Toca una cámara para prepararla'),
+      pintarMonitor('monPrevia', E.obs.previa, 480, 'Toca una escena para prepararla'),
       pintarMonitor('monAire', E.obs.programa, 640, 'Sin imagen')
     ]);
     // ~12 imágenes por segundo: se ve casi como video (si OBS está desconectado, espera más)
     setTimeout(bucleMonitores, E.obs.conectado ? 40 : 1000);
   }
-  // miniaturas de la lista de cámaras: una foto por segundo
+  // miniaturas de las escenas: una foto por segundo (las fotos y videos subidos se ven desde el archivo)
   async function bucleMiniaturas() {
-    if (!document.hidden) for (const b of document.querySelectorAll('#listaCamaras .camara')) {
-      const img = b.querySelector('img');
-      if (await cargarCaptura(img, b.dataset.escena, 160)) b.querySelector('.miniatura').classList.add('con');
+    if (!document.hidden) for (const d of document.querySelectorAll('#escenas .escena[data-cap]')) {
+      await cargarCaptura(d.querySelector('img'), d.dataset.nombre, 240);
     }
     setTimeout(bucleMiniaturas, 1000);
   }
@@ -270,7 +308,12 @@
       db = posADb(Math.max(0, Math.min(100, actual + pasos[e.key]))); ponerFader(tira, db); enviarDb();
     };
   }
+  // barras de audio del centro (izquierda y derecha), de -60 a 0 dB
+  const pctVu = v => v > 0 ? Math.max(0, Math.min(100, (20 * Math.log10(v) + 60) / 60 * 100)) : 0;
   function pintarNiveles(n) {
+    const mz = n.__mezcla || [0, 0];
+    $('vuL').style.setProperty('--n', pctVu(mz[0]) + '%');
+    $('vuR').style.setProperty('--n', pctVu(mz[1]) + '%');
     document.querySelectorAll('#mezclador .tira').forEach(d => {
       const v = n[d.dataset.audio] || 0;
       d.style.setProperty('--nivel', (v > 0 ? dbAPos(20 * Math.log10(v)) : 0) + '%');
@@ -296,8 +339,25 @@
     $('vistaVivo').hidden = v !== 'vivo';
     $('vistaAudio').hidden = v !== 'audio';
     $('tituloVista').textContent = v === 'audio' ? 'Audio' : 'Transmisión en vivo';
+    $('franjaTexto').textContent = v === 'audio' ? 'AUDIO' : 'EN VIVO';
   }
-  document.querySelectorAll('nav.lado [data-vista]').forEach(b => { b.onclick = () => verVista(b.dataset.vista); });
+  document.querySelectorAll('nav.lado [data-vista]').forEach(b => { b.onclick = () => { verVista(b.dataset.vista); cerrarLado(); }; });
+
+  // la barra se abre al pasar el mouse; en pantallas táctiles, tocando MMM
+  const lado = $('lado');
+  const abrirLado = () => { lado.classList.add('abierto'); $('btnLado').setAttribute('aria-expanded', 'true'); };
+  function cerrarLado() { lado.classList.remove('abierto'); $('btnLado').setAttribute('aria-expanded', 'false'); }
+  const conMouse = matchMedia('(hover: hover) and (pointer: fine)');
+  lado.addEventListener('mouseenter', () => { if (conMouse.matches) abrirLado(); });
+  lado.addEventListener('mouseleave', () => { if (conMouse.matches) cerrarLado(); });
+  $('btnLado').onclick = () => lado.classList.contains('abierto') ? cerrarLado() : abrirLado();
+  const verSub = si => { $('subAnadir').hidden = !si; $('btnAnadir').setAttribute('aria-expanded', String(si)); };
+  $('btnAnadir').onclick = () => { const si = $('subAnadir').hidden; verSub(si); if (si) abrirLado(); };
+  document.addEventListener('pointerdown', e => { if (!lado.contains(e.target) && !e.target.closest('dialog')) { cerrarLado(); verSub(false); } });
+  $('subAnadir').addEventListener('click', e => { if (e.target.closest('button')) { cerrarLado(); verSub(false); } });
+  $('anadirMedio').onclick = () => $('archivoMedio').click();
+  $('anadirBanner').onclick = () => abrirBanner(null);
+  $('anadirAudio').onclick = () => abrirNuevaCamara('audio');
 
 
   // ---------- eventos del servidor ----------
@@ -316,6 +376,14 @@
     const t = e.target.closest('button'); if (!t) return;
     if (t.matches('[data-cerrar]')) return t.closest('dialog').close();
     if (t.dataset.escena) return accion({ tipo: 'previa', escena: t.dataset.escena }).catch(() => {});
+    if (t.dataset.escenatoca) {
+      const n = t.dataset.escenatoca;
+      if (n === E.obs.previa && n !== E.obs.programa) return hacerTransicion();   // segundo toque: al aire
+      return accion({ tipo: 'previa', escena: n }).catch(() => {});
+    }
+    if (t.dataset.egraf) return accion({ tipo: 'escenaGrafico', escena: t.dataset.eesc, grafico: t.dataset.egraf }).catch(() => {});
+    if (t.dataset.opciones) return abrirEscena(t.dataset.opciones);
+    if (t.dataset.efecto) { efecto = t.dataset.efecto; try { localStorage.setItem('mmmlive.efecto', efecto); } catch {} return pintarEfecto(); }
     if (t.dataset.trans) return accion({ tipo: 'transicion', transicion: t.dataset.trans }).catch(() => {});
     if (t.dataset.dur) { E.ajustes.duracion = +t.dataset.dur; pintar(); return accion({ tipo: 'duracion', duracion: +t.dataset.dur }).catch(() => {}); }
     if (t.dataset.quitar) {
@@ -388,7 +456,6 @@
   }
 
   // ---------- fotos y videos ----------
-  $('btnSubirMedio').onclick = () => $('archivoMedio').click();
   $('archivoMedio').onchange = async () => {
     const archivos = [...$('archivoMedio').files]; $('archivoMedio').value = '';
     for (const f of archivos) {
@@ -501,9 +568,9 @@
   // ---------- teclado ----------
   document.addEventListener('keydown', e => {
     if (e.target.matches('input, textarea, select') || document.querySelector('dialog[open]')) return;
-    if (/^[1-9]$/.test(e.key)) { const c = camaras()[+e.key - 1]; if (c) accion({ tipo: 'previa', escena: c.nombre }).catch(() => {}); }
+    if (/^[1-9]$/.test(e.key)) { const c = escenas()[+e.key - 1]; if (c) accion({ tipo: 'previa', escena: c.nombre }).catch(() => {}); }
     else if (e.key === 'Enter') { e.preventDefault(); accion({ tipo: 'transicion', transicion: 'corte' }).catch(() => {}); }
-    else if (e.key === ' ') { e.preventDefault(); accion({ tipo: 'transicion', transicion: 'fundido' }).catch(() => {}); }
+    else if (e.key === ' ') { e.preventDefault(); hacerTransicion(); }
   });
 
   conectar();

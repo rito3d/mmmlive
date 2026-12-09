@@ -12,21 +12,27 @@
 <div class="luz sombra" aria-hidden="true"></div>
 
 <div class="marco">
-  <nav class="lado" aria-label="Secciones">
-    <span class="marca">MMM</span>
-    <button class="activo" aria-current="page" data-vista="vivo">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5a14 14 0 0 1 20 0M5.5 12a9 9 0 0 1 13 0M9 15.5a4 4 0 0 1 6 0M12 19h.01"/></svg>En vivo
-    </button>
-    <button data-vista="audio">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Audio
-    </button>
-    <span class="espacio"></span>
-    <button id="navAyuda">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>Ayuda
-    </button>
-    <button id="navAjustes">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12h2M3 12h2M12 3v2M12 19v2M17 7l1.5-1.5M5.5 18.5 7 17M17 17l1.5 1.5M5.5 5.5 7 7"/></svg>Ajustes
-    </button>
+  <!-- barra lateral: clara y angosta; al pasar el mouse (o tocar MMM) se desliza, se oscurece y muestra los nombres -->
+  <nav class="lado" id="lado" aria-label="Secciones">
+    <div class="lado-fondo" aria-hidden="true"></div>
+    <div class="lado-franja" aria-hidden="true"><span id="franjaTexto">EN VIVO</span></div>
+    <div class="lado-lista">
+      <button class="marca" id="btnLado" aria-label="Abrir o cerrar el menú" aria-expanded="false"><span class="logo">MMM</span><span class="etq"><b>MMMlive</b><small>Estudio en vivo</small></span></button>
+      <button class="item activo" aria-current="page" data-vista="vivo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.5a14 14 0 0 1 20 0M5.5 12a9 9 0 0 1 13 0M9 15.5a4 4 0 0 1 6 0M12 19h.01"/></svg><span class="etq">En vivo</span></button>
+      <button class="item" data-vista="audio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span class="etq">Audio</span></button>
+      <button class="item" id="btnAnadir" aria-expanded="false" aria-controls="subAnadir"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="6"/><path d="M12 8v8M8 12h8"/></svg><span class="etq">Añadir</span><svg class="etq flecha" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div class="sub" id="subAnadir" hidden>
+        <button data-clase="ndi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg>Cámara NDI</button>
+        <button data-clase="celular"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M11 18h2"/></svg>Celular (SRT)</button>
+        <button data-clase="hdmi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10l6-3v10l-6-3"/></svg>Cámara HDMI</button>
+        <button id="anadirMedio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Foto o video</button>
+        <button id="anadirBanner"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="13" width="20" height="7" rx="2"/><path d="M5 16.5h9"/></svg>Banner</button>
+        <button id="anadirAudio"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>Micrófono o consola</button>
+      </div>
+      <span class="espacio"></span>
+      <button class="item" id="navAyuda"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg><span class="etq">Ayuda</span></button>
+      <button class="item" id="navAjustes"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12h2M3 12h2M12 3v2M12 19v2M17 7l1.5-1.5M5.5 18.5 7 17M17 17l1.5 1.5M5.5 5.5 7 7"/></svg><span class="etq">Ajustes</span></button>
+    </div>
   </nav>
 
   <div class="cuerpo">
@@ -39,34 +45,23 @@
     </header>
 
     <div class="grilla" id="vistaVivo">
-      <!-- Izquierda: cámaras -->
-      <div class="col">
-        <section class="c">
-          <div class="cab"><h2>Cámaras</h2><span class="nota" style="margin:0">Teclas 1 a 9</span></div>
-          <div id="listaCamaras"><div class="vacio">Esperando al motor de video…</div></div>
-          <div class="agregar">
-            <button class="negro" data-clase="ndi">+ NDI</button>
-            <button class="negro" data-clase="celular">+ Celular</button>
-            <button class="negro" data-clase="hdmi">+ HDMI</button>
-          </div>
-        </section>
-        <section class="c">
-          <div class="cab"><h2>Fotos y videos</h2><button class="enlace" id="btnSubirMedio">+ Subir</button></div>
-          <input type="file" id="archivoMedio" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mkv" multiple hidden>
-          <div class="medios" id="medios"><div class="vacio">Sube una intro, una foto de ofrendas o una cortinilla.</div></div>
-        </section>
-        <section class="c">
-          <div class="cab"><h2>Celulares conectados por SRT</h2></div>
-          <div id="listaSrt" class="nota" style="margin:0">Agrega un celular con «+ Celular» y aquí verás la dirección que debes poner en la app.</div>
-        </section>
-      </div>
-
+      <input type="file" id="archivoMedio" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mkv" multiple hidden>
       <!-- Centro: próxima, al aire, transiciones, banners -->
       <div class="col">
         <div class="monitores">
           <div>
             <div class="mon-cab"><b style="color:var(--acento)">Próxima</b><span id="nomPrevia"></span></div>
-            <div class="pantalla" id="monPrevia"><img alt="" hidden><div class="sin">Toca una cámara para prepararla</div></div>
+            <div class="pantalla" id="monPrevia"><img alt="" hidden><div class="sin">Toca una escena para prepararla</div></div>
+          </div>
+          <div class="centro">
+            <div class="mon-cab"><b>Audio</b></div>
+            <div class="vumetro" aria-label="Nivel del sonido">
+              <div class="vu-escala" aria-hidden="true"><span>0</span><span>-12</span><span>-24</span><span>-48</span></div>
+              <div class="vu" id="vuL"><i></i></div><div class="vu" id="vuR"><i></i></div>
+            </div>
+            <div class="vu-lr" aria-hidden="true"><span>L</span><span>R</span></div>
+            <button class="pildora negro" data-trans="corte" title="Tecla Enter">Corte</button>
+            <button class="pildora verde" id="btnTrans" title="Tecla Espacio"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>Transición</button>
           </div>
           <div>
             <div class="mon-cab"><b style="color:var(--rojo)">Al aire</b><span id="nomAire"></span></div>
@@ -74,11 +69,16 @@
           </div>
         </div>
 
-        <div class="c transiciones" role="group" aria-label="Pasar la próxima al aire">
-          <button class="pildora negro" data-trans="corte" title="Tecla Enter">Cortar</button>
-          <button class="b pildora" data-trans="fundido" title="Tecla Espacio">Fundido</button>
-          <button class="b pildora" data-trans="barrido">Barrido</button>
-          <button class="b pildora" data-trans="pagina">Página</button>
+        <section class="c">
+          <div class="cab"><h2>Escenas</h2><span class="nota" style="margin:0 auto 0 10px">Toca una para la Próxima y otra vez para sacarla al aire. Los números de abajo a la derecha prenden y apagan los banners (M = logo mosca).</span></div>
+          <div class="escenas" id="escenas"><div class="vacio">Esperando al motor de video…</div></div>
+        </section>
+
+        <div class="c transiciones" role="group" aria-label="Efecto de la transición">
+          <span class="nota" style="margin:0 4px 0 6px">Efecto</span>
+          <button class="b pildora" data-efecto="fundido">Fundido</button>
+          <button class="b pildora" data-efecto="barrido">Barrido</button>
+          <button class="b pildora" data-efecto="pagina">Página</button>
           <button class="pildora cortina" id="btnCortinilla" title="Primero marca una foto o un video como cortinilla">Cortinilla</button>
           <div class="duracion" role="group" aria-label="Duración">Duración
             <button class="b" data-dur="500">0,5 s</button><button class="b" data-dur="1000">1 s</button><button class="b" data-dur="2000">2 s</button>
@@ -129,6 +129,10 @@
           <label class="deslizador">Opacidad <input type="range" id="logoOpac" min="10" max="100" step="5"><output id="logoOpacV"></output></label>
           <label class="deslizador">Tamaño <input type="range" id="logoTam" min="3" max="30" step="1"><output id="logoTamV"></output></label>
         </section>
+        <section class="c">
+          <div class="cab"><h2>Celulares conectados por SRT</h2></div>
+          <div id="listaSrt" class="nota" style="margin:0">Agrega un celular con Añadir → Celular y aquí verás la dirección que debes poner en la app.</div>
+        </section>
       </div>
     </div>
 
@@ -169,6 +173,13 @@
   <div class="fila-aj solo-video"><div><b>Al terminar, volver a la cámara anterior</b><small>Ideal para la intro del culto.</small></div><button class="interruptor" id="medVolver" aria-pressed="false" aria-label="Volver a la cámara anterior"></button></div>
   <div class="fila-aj"><div><b>Usar como cortinilla</b><small>Tapa la pantalla al cambiar de cámara con el botón «Cortinilla». Mejor un video corto (1 a 2 s) o una foto.</small></div><button class="interruptor" id="medCort" aria-pressed="false" aria-label="Usar como cortinilla"></button></div>
   <div class="botones"><button class="b pildora" id="medBorrar" style="margin-right:auto">Borrar</button><button class="pildora negro" data-cerrar>Listo</button></div>
+</dialog>
+
+<dialog id="dlgEscena">
+  <h3 id="escTitulo">Escena</h3>
+  <p class="nota" style="margin-top:0">Elige qué banners y logo puede tener esta escena. Solo esos números salen en su ventanita.</p>
+  <div id="escGraficos"></div>
+  <div class="botones"><button class="b pildora" id="escQuitar" style="margin-right:auto">Quitar cámara</button><button class="b pildora" id="escMedio" style="margin-right:auto">Opciones del video</button><button class="pildora negro" data-cerrar>Listo</button></div>
 </dialog>
 
 <dialog id="dlgBanner">
@@ -213,12 +224,12 @@
   <h3>Cómo se usa MMMlive</h3>
   <ol class="pasos">
     <li>MMMlive trae su propio <b>motor de video</b>: no hace falta instalar nada más. La primera vez lo descarga solo.</li>
-    <li>Agrega cámaras con <b>+ Celular</b>, <b>+ HDMI</b> o <b>+ NDI</b>.</li>
-    <li>Toca una cámara para dejarla en <b>Próxima</b> y pásala <b>al aire</b> con Cortar, Fundido, Barrido o Página.</li>
-    <li><b>Fotos y videos</b>: súbelos con «+ Subir», tócalos para dejarlos en Próxima y pásalos al aire. Con ⋯ eliges bucle, volver a la cámara anterior o usarlos como cortinilla.</li>
+    <li>Pasa el mouse por la barra de la izquierda (en la tableta, toca MMM) y usa <b>Añadir</b> para cámaras, celulares, fotos y videos, banners o micrófonos.</li>
+    <li>Toca una escena de abajo para dejarla en <b>Próxima</b> y tócala otra vez (o usa <b>Transición</b>) para sacarla <b>al aire</b>. <b>Corte</b> cambia de golpe.</li>
+    <li>En cada escena, los números de abajo a la derecha prenden y apagan sus banners; <b>M</b> es el logo mosca. Con ⋯ eliges cuáles tiene.</li>
         <li>La clave de YouTube o Facebook se pone en <b>Ajustes</b>. Después usa <b>Empezar transmisión</b>.</li>
   </ol>
-  <p class="nota">Teclas: 1–9 prepara una cámara · Enter corta · Espacio funde.</p>
+  <p class="nota">Teclas: 1–9 prepara una escena · Enter corta · Espacio hace la transición.</p>
   <p class="nota" id="ayudaTableta"></p>
   <div class="botones"><button class="pildora negro" data-cerrar>Entendido</button></div>
 </dialog>

@@ -40,8 +40,12 @@ let graficos = leerJSON(ARCH_GRAFICOS, {
   bannerVisible: null,          // id del banner en pantalla
   estiloBanner: 'dorado',       // dorado | cristal | cinta
   bannerAuto: 0,                // segundos que se queda el banner (0 = hasta quitarlo)
-  logo: { visible: false, archivo: '', esquina: 'arriba-derecha', opacidad: 85, tamano: 9 }
+  logo: { visible: false, archivo: '', esquina: 'arriba-derecha', opacidad: 85, tamano: 9 },
+  // gráficos de cada escena: { "Púlpito": { permitidos: null | ['b1', 'logo'], activos: ['b1', 'logo'] } }
+  // «activos» se ponen solos cuando esa escena sale al aire; null en permitidos = todos
+  escenas: {}
 });
+if (!graficos.escenas || typeof graficos.escenas !== 'object') graficos.escenas = {};
 const guardarGraficos = () => escribirJSON(ARCH_GRAFICOS, graficos);
 
 // ---------- avisos en vivo (Server-Sent Events) ----------
@@ -55,9 +59,19 @@ setInterval(() => { for (const r of clientes) { try { r.write(': latido\n\n'); }
 // ---------- OBS ----------
 let ultimoNivel = 0;
 const urlGraficos = () => `http://127.0.0.1:${PUERTO}/grafico.html`;
+let ultimoPrograma = null;
 const obs = crearOBS({
   urlGraficos, leerAjustes: () => ajustes, guardarAjustes,
-  alCambio: e => enviar('obs', e),
+  alCambio: e => {
+    // cuando cambia la escena al aire, se ponen sus banners y su logo
+    if (e.conectado && e.programa && e.programa !== ultimoPrograma) {
+      const primera = ultimoPrograma === null;
+      ultimoPrograma = e.programa;
+      // una escena que nunca se tocó se queda con lo que ya está en pantalla (y sus botoncitos lo muestran)
+      if (!primera) { if (!aplicarEscena(e.programa)) anotarEnAire(); guardarGraficos(); enviar('graficos', graficos); }
+    }
+    enviar('obs', e);
+  },
   // niveles de audio: como mucho 10 veces por segundo para no cargar la tableta
   alNiveles: n => {
     const ahora = Date.now();
@@ -86,8 +100,39 @@ function red() {
   return { ips, puerto: PUERTO };
 }
 
-// ---------- acciones del Control ----------
+// ---------- banners y logo de cada escena ----------
 let quitarBanner = null;
+function ponerBanner(id) {
+  graficos.bannerVisible = id && graficos.banners.some(b => b.id === id) ? id : null;
+  clearTimeout(quitarBanner);
+  if (graficos.bannerVisible && graficos.bannerAuto > 0) {
+    const vid = graficos.bannerVisible;
+    quitarBanner = setTimeout(() => {
+      if (graficos.bannerVisible !== vid) return;
+      graficos.bannerVisible = null;
+      const g = graficos.escenas[obs.estado.programa];
+      if (g) g.activos = g.activos.filter(x => x !== vid);
+      guardarGraficos(); enviar('graficos', graficos);
+    }, graficos.bannerAuto * 1000);
+  }
+}
+const datosEscena = n => graficos.escenas[n] || (graficos.escenas[n] = { permitidos: null, activos: [] });
+// pone en pantalla lo que tiene marcado la escena (si nunca se marcó nada, no cambia nada)
+function aplicarEscena(n) {
+  const g = graficos.escenas[n]; if (!g) return false;
+  const banner = g.activos.find(x => x !== 'logo' && graficos.banners.some(b => b.id === x)) || null;
+  if (banner !== graficos.bannerVisible) ponerBanner(banner);
+  graficos.logo.visible = g.activos.includes('logo') && !!graficos.logo.archivo;
+  return true;
+}
+// lo que se prende o apaga con los botones generales también queda en la escena al aire
+function anotarEnAire() {
+  const n = obs.estado.programa; if (!n) return;
+  const g = datosEscena(n);
+  g.activos = (graficos.bannerVisible ? [graficos.bannerVisible] : []).concat(graficos.logo.visible ? ['logo'] : []);
+}
+
+// ---------- acciones del Control ----------
 // cortinilla: la página de gráficos la reproduce encima de todo y avisa cuándo cortar (a la mitad)
 let cortinilla = null;
 function cortarCortinilla(token) {
@@ -155,13 +200,29 @@ async function accion(a) {
     case 'cortinillaCorte': cortarCortinilla(String(a.token || '')); return {};
     // ---- banners ----
     case 'bannerMostrar':
-      graficos.bannerVisible = graficos.bannerVisible === a.id ? null : (graficos.banners.some(b => b.id === a.id) ? a.id : null);
-      clearTimeout(quitarBanner);
-      if (graficos.bannerVisible && graficos.bannerAuto > 0) {
-        const id = graficos.bannerVisible;
-        quitarBanner = setTimeout(() => { if (graficos.bannerVisible === id) { graficos.bannerVisible = null; guardarGraficos(); enviar('graficos', graficos); } }, graficos.bannerAuto * 1000);
-      }
+      ponerBanner(graficos.bannerVisible === a.id ? null : a.id);
+      anotarEnAire();
       break;
+    // botoncitos de cada escena: prender o apagar un banner (o el logo) en esa escena
+    case 'escenaGrafico': {
+      const n = limpio(a.escena, 200), id = String(a.grafico || '');
+      if (!n) throw new Error('Falta la escena.');
+      if (id === 'logo' && !graficos.logo.archivo) throw new Error('Primero sube el logo (Logo mosca → Subir imagen o video).');
+      if (id !== 'logo' && !graficos.banners.some(b => b.id === id)) throw new Error('Ese banner ya no existe.');
+      const g = datosEscena(n);
+      if (g.activos.includes(id)) g.activos = g.activos.filter(x => x !== id);
+      else g.activos = (id === 'logo' ? g.activos : g.activos.filter(x => x === 'logo')).concat(id);   // un banner a la vez
+      if (n === obs.estado.programa) aplicarEscena(n);
+      break;
+    }
+    case 'escenaPermitidos': {
+      const n = limpio(a.escena, 200); if (!n) throw new Error('Falta la escena.');
+      const g = datosEscena(n);
+      g.permitidos = Array.isArray(a.permitidos) ? a.permitidos.map(String).filter(x => x === 'logo' || graficos.banners.some(b => b.id === x)) : null;
+      if (g.permitidos) g.activos = g.activos.filter(x => g.permitidos.includes(x));
+      if (n === obs.estado.programa) aplicarEscena(n);
+      break;
+    }
     case 'bannerEstilo':
       if (['dorado', 'cristal', 'cinta'].includes(a.estilo)) graficos.estiloBanner = a.estilo;
       if ('auto' in a) graficos.bannerAuto = [0, 8, 15, 30].includes(+a.auto) ? +a.auto : 0;
@@ -175,12 +236,16 @@ async function accion(a) {
     }
     case 'bannerBorrar':
       graficos.banners = graficos.banners.filter(b => b.id !== a.id);
-      if (graficos.bannerVisible === a.id) graficos.bannerVisible = null;
+      if (graficos.bannerVisible === a.id) ponerBanner(null);
+      for (const g of Object.values(graficos.escenas)) {
+        g.activos = g.activos.filter(x => x !== a.id);
+        if (g.permitidos) g.permitidos = g.permitidos.filter(x => x !== a.id);
+      }
       break;
     // ---- logo mosca ----
     case 'logo': {
       const l = graficos.logo;
-      if ('visible' in a) l.visible = !!a.visible;
+      if ('visible' in a) { l.visible = !!a.visible; anotarEnAire(); }
       if (['arriba-izquierda', 'arriba-derecha', 'abajo-izquierda', 'abajo-derecha'].includes(a.esquina)) l.esquina = a.esquina;
       if ('opacidad' in a) l.opacidad = Math.max(10, Math.min(100, +a.opacidad || 85));
       if ('tamano' in a) l.tamano = Math.max(3, Math.min(30, +a.tamano || 9));
@@ -260,7 +325,7 @@ const servidor = http.createServer(async (req, res) => {
       const cuerpo = await leerCuerpo(req, 200 * 1024 * 1024);
       const archivo = Date.now().toString(36) + '-' + nombre.replace(/[^\w.\-]+/g, '_').slice(-60);
       fs.writeFileSync(path.join(LOGOS, archivo), cuerpo);
-      graficos.logo.archivo = archivo; graficos.logo.visible = true;
+      graficos.logo.archivo = archivo; graficos.logo.visible = true; anotarEnAire();
       guardarGraficos(); enviar('graficos', graficos);
       return json(res, 200, { ok: true, archivo });
     }
