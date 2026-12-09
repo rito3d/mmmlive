@@ -89,8 +89,6 @@ header.barra { flex: none; display: flex; align-items: center; gap: 14px; flex-w
 .pildora { height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 600; }
 .negro { background: var(--tinta); color: #fff; border: 0; box-shadow: 0 10px 22px rgba(20,32,31,.25); }
 .verde { background: var(--g-verde); color: #fff; border: 0; box-shadow: 0 8px 18px rgba(11,106,117,.3); }
-#btnVivo { min-width: 200px; border: 0; color: #fff; font-weight: 700; background: var(--tinta); box-shadow: 0 10px 22px rgba(20,32,31,.3); }
-#btnVivo.on { background: linear-gradient(90deg,var(--vivo1),var(--vivo2)); animation: latido 1.8s ease-out infinite; }
 #btnGrabar { display: flex; align-items: center; gap: 8px; }
 #btnGrabar i { width: 11px; height: 11px; border-radius: 50%; background: var(--vivo2); }
 #btnGrabar.on { background: rgba(255,90,95,.12); border-color: rgba(255,90,95,.5); }
@@ -371,10 +369,10 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .onda { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: .28; transform: scale(0); animation: onda .6s var(--suave) forwards; }
 @keyframes onda { to { transform: scale(1); opacity: 0; } }
 /* brillo que cruza los botones principales al pasar el mouse */
-.negro, .verde, .cortina, #btnVivo, .banner .mostrar { position: relative; overflow: hidden; isolation: isolate; }
-.negro::before, .verde::before, .cortina::before, #btnVivo::before, .banner .mostrar::before { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; z-index: -1; pointer-events: none;
+.negro, .verde, .cortina, .banner .mostrar { position: relative; overflow: hidden; isolation: isolate; }
+.negro::before, .verde::before, .cortina::before, .banner .mostrar::before { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; z-index: -1; pointer-events: none;
   background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-18deg); transition: left .7s var(--suave); }
-.negro:hover:not(:disabled)::before, .verde:hover:not(:disabled)::before, .cortina:hover:not(:disabled)::before, #btnVivo:hover:not(:disabled)::before, .banner .mostrar:hover::before { left: 120%; }
+.negro:hover:not(:disabled)::before, .verde:hover:not(:disabled)::before, .cortina:hover:not(:disabled)::before, .banner .mostrar:hover::before { left: 120%; }
 .negro:hover:not(:disabled) { box-shadow: 0 14px 28px rgba(20,32,31,.35); }
 .verde:hover:not(:disabled) { box-shadow: 0 12px 26px rgba(11,106,117,.45), 0 0 0 4px rgba(26,163,168,.18); }
 .cortina:hover:not(:disabled) { box-shadow: 0 12px 26px rgba(124,92,240,.45), 0 0 0 4px rgba(124,92,240,.15); }
@@ -405,3 +403,35 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .interruptor:active::after { width: 26px; }
 .escena .mas { transition: opacity .2s, transform .2s var(--suave), background .2s; }
 .escena.abierto .mas { opacity: 0; pointer-events: none; }
+
+/* interruptor OFF / ON de la transmisión (hundido, con luz roja y azul, perilla que se desliza) */
+.vivo-sw { --arrastre: 0; position: relative; width: 236px; height: 54px; padding: 0; border: 0; border-radius: 27px; cursor: pointer; isolation: isolate;
+  background: linear-gradient(180deg, #121722, #1d2432 60%, #262e3e);
+  box-shadow: inset 0 3px 7px rgba(0,0,0,.75), inset 0 -1px 0 rgba(255,255,255,.08), 0 0 0 3px rgba(20,26,38,.9), 0 1px 0 4px rgba(255,255,255,.55), 0 10px 24px rgba(15,25,40,.35);
+  font: 800 15px/1 Outfit, sans-serif; letter-spacing: .04em; }
+.vivo-sw:hover:not(:disabled) { transform: none; }
+.vivo-sw .seg { position: absolute; top: 5px; bottom: 5px; width: calc(50% - 5px); border-radius: 22px; display: flex; align-items: center; justify-content: center; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.45); transition: opacity .35s, box-shadow .35s, filter .35s; }
+.vivo-sw .seg::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;   /* brillo de arriba y puntitos de luz */
+  background: radial-gradient(circle at 20% 30%, rgba(255,255,255,.55) 0 1px, transparent 1.5px), radial-gradient(circle at 70% 60%, rgba(255,255,255,.4) 0 1px, transparent 1.5px), radial-gradient(circle at 45% 80%, rgba(255,255,255,.35) 0 .8px, transparent 1.3px), radial-gradient(circle at 85% 25%, rgba(255,255,255,.45) 0 .8px, transparent 1.3px), linear-gradient(180deg, rgba(255,255,255,.35), rgba(255,255,255,0) 45%);
+  background-size: 23px 19px, 31px 23px, 17px 13px, 27px 21px, 100% 100%; }
+.vivo-sw .seg.off { left: 5px; justify-content: flex-start; padding-left: 26px; background: radial-gradient(ellipse at 35% 50%, #ff5a3c, #e3150f 55%, #8f0606); box-shadow: 0 0 16px 2px rgba(255,40,30,.65), inset 0 0 8px rgba(80,0,0,.6); }
+.vivo-sw .seg.on { right: 5px; justify-content: flex-end; padding-right: 30px; background: radial-gradient(ellipse at 65% 50%, #5cc4ff, #1586f0 55%, #0a3f9e); box-shadow: 0 0 16px 2px rgba(40,150,255,.7), inset 0 0 8px rgba(0,20,80,.6); opacity: .14; filter: saturate(.4); }
+.vivo-sw.on .seg.off { opacity: .14; filter: saturate(.4); box-shadow: none; }
+.vivo-sw.on .seg.on { opacity: 1; filter: none; animation: luzVivo 2.2s ease-in-out infinite; }
+@keyframes luzVivo { 50% { box-shadow: 0 0 26px 6px rgba(40,150,255,.85), inset 0 0 8px rgba(0,20,80,.6); } }
+.vivo-sw .manija { position: absolute; top: 4px; left: 4px; width: 132px; height: 46px; border-radius: 23px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 9px; touch-action: none; cursor: grab;
+  transform: translateX(calc((1 - var(--arrastre)) * (236px - 132px - 8px)));
+  background: linear-gradient(180deg, #7d838d 0%, #5a6069 40%, #464b53 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -2px 3px rgba(0,0,0,.35), 0 6px 12px rgba(0,0,0,.55), 0 2px 3px rgba(0,0,0,.5);
+  transition: transform .45s cubic-bezier(.34,1.4,.64,1); }
+.vivo-sw.on { --arrastre: 1; }
+.vivo-sw.arrastrando .manija { transition: none; cursor: grabbing; }
+.vivo-sw .manija:active { cursor: grabbing; }
+.vivo-sw .rayas { display: flex; gap: 3px; }
+.vivo-sw .rayas i { width: 2px; height: 14px; border-radius: 1px; background: #2f333a; box-shadow: 1px 0 0 rgba(255,255,255,.18); }
+.vivo-sw .txt { color: #2c3037; font: 800 12px/1 Outfit, sans-serif; letter-spacing: .06em; text-transform: none; text-shadow: 0 1px 0 rgba(255,255,255,.22); font-variant-numeric: tabular-nums; }
+.vivo-sw.on .txt { color: #e9f4ff; text-shadow: 0 0 8px rgba(90,190,255,.9), 0 1px 1px rgba(0,0,0,.5); }
+.vivo-sw:disabled { opacity: .55; cursor: not-allowed; }
+.vivo-sw:disabled .manija { cursor: not-allowed; }
+.vivo-sw:focus-visible { outline: 3px solid var(--acento2); outline-offset: 5px; }
+@media (prefers-reduced-motion: reduce) { .vivo-sw .manija { transition: none; } }

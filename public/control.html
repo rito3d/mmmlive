@@ -41,7 +41,10 @@
       <div class="estado-obs" id="estadoObs" role="status"><i></i><span>Encendiendo el motor de video…</span></div>
       <span class="relleno"></span>
       <button class="b pildora" id="btnGrabar"><i></i><span>Grabar</span></button>
-      <button class="pildora" id="btnVivo">Empezar transmisión</button>
+      <button class="vivo-sw" id="btnVivo" role="switch" aria-checked="false" aria-label="Transmisión en vivo" title="Desliza o toca para transmitir en vivo">
+        <span class="seg off" aria-hidden="true">OFF</span><span class="seg on" aria-hidden="true">ON</span>
+        <span class="manija" aria-hidden="true"><span class="rayas"><i></i><i></i><i></i><i></i></span><span class="txt">Transmitir</span></span>
+      </button>
     </header>
 
     <div class="grilla" id="vistaVivo">
@@ -227,7 +230,7 @@
     <li>Pasa el mouse por la barra de la izquierda (en la tableta, toca MMM) y usa <b>Añadir</b> para cámaras, celulares, fotos y videos, banners o micrófonos.</li>
     <li>Toca una escena de abajo para dejarla en <b>Próxima</b> y tócala otra vez (o usa <b>Transición</b>) para sacarla <b>al aire</b>. <b>Corte</b> cambia de golpe.</li>
     <li>Pasa el mouse por una escena (en la tableta, toca ☰ abajo a la derecha): salen sus banners en arco. Cada número prende y apaga un banner; <b>M</b> es el logo mosca; → muestra más. El punto naranja en ☰ dice cuántos están prendidos. Con ⋯ eliges cuáles tiene.</li>
-        <li>La clave de YouTube o Facebook se pone en <b>Ajustes</b>. Después usa <b>Empezar transmisión</b>.</li>
+        <li>La clave de YouTube o Facebook se pone en <b>Ajustes</b>. Después desliza el botón <b>OFF / ON</b> de arriba a la derecha (azul = en vivo).</li>
   </ol>
   <p class="nota">Teclas: 1–9 prepara una escena · Enter corta · Espacio hace la transición.</p>
   <p class="nota" id="ayudaTableta"></p>

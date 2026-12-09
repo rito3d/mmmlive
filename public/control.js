@@ -50,8 +50,9 @@
     eo.title = o.conectado ? '' : (o.error || '');
 
     const vivo = $('btnVivo');
-    vivo.classList.toggle('on', !!o.vivo);
-    vivo.textContent = o.vivo ? `● En vivo ${(o.tiempo || '').slice(0, 8)}` : 'Empezar transmisión';
+    if (!vivo.classList.contains('arrastrando')) { vivo.classList.toggle('on', !!o.vivo); vivo.style.removeProperty('--arrastre'); }
+    vivo.setAttribute('aria-checked', String(!!o.vivo));
+    vivo.querySelector('.txt').textContent = o.vivo ? (o.tiempo || '00:00:00').slice(0, 8) : 'Transmitir';
     vivo.disabled = !o.conectado;
     const gr = $('btnGrabar'); gr.classList.toggle('on', !!o.grabando); gr.disabled = !o.conectado;
     gr.querySelector('span').textContent = o.grabando ? 'Grabando' : 'Grabar';
@@ -472,10 +473,40 @@
     if (t.dataset.esq) return accion({ tipo: 'logo', esquina: t.dataset.esq }).catch(() => {});
   });
 
-  $('btnVivo').onclick = () => {
+  // interruptor OFF / ON de la transmisión: se desliza la perilla o se toca
+  function cambiarVivo() {
     if (E.obs.vivo && !confirm('¿Terminar la transmisión en vivo?')) return;
-    accion({ tipo: 'vivo', encender: !E.obs.vivo }).catch(() => {});
-  };
+    const sw = $('btnVivo'); sw.classList.toggle('on', !E.obs.vivo);   // se mueve ya; el estado real llega después
+    accion({ tipo: 'vivo', encender: !E.obs.vivo }).catch(() => sw.classList.toggle('on', !!E.obs.vivo));
+  }
+  {
+    const sw = $('btnVivo'), per = sw.querySelector('.manija');
+    let x0 = null, recorrido = 0, movido = false;
+    per.addEventListener('pointerdown', e => {
+      if (sw.disabled) return;
+      x0 = e.clientX; movido = false; recorrido = sw.clientWidth - per.offsetWidth - 8;
+      per.setPointerCapture(e.pointerId);
+    });
+    per.addEventListener('pointermove', e => {
+      if (x0 == null) return;
+      const dx = e.clientX - x0; if (Math.abs(dx) > 4) movido = true;
+      if (!movido) return;
+      sw.classList.add('arrastrando');
+      // 0 = perilla a la derecha (OFF), 1 = a la izquierda (ON)
+      const base = E.obs.vivo ? 1 : 0, f = Math.max(0, Math.min(1, base - dx / recorrido));
+      sw.style.setProperty('--arrastre', f.toFixed(3));
+    });
+    const soltar = () => {
+      if (x0 == null) return; x0 = null;
+      if (!movido) return;
+      const f = parseFloat(sw.style.getPropertyValue('--arrastre')) || 0;
+      sw.classList.remove('arrastrando'); sw.style.removeProperty('--arrastre');
+      sw.dataset.sinClic = '1'; setTimeout(() => delete sw.dataset.sinClic, 50);
+      if ((f > 0.5) !== !!E.obs.vivo) cambiarVivo();
+    };
+    per.addEventListener('pointerup', soltar); per.addEventListener('pointercancel', soltar);
+    sw.onclick = () => { if (!sw.dataset.sinClic) cambiarVivo(); };
+  }
   $('btnGrabar').onclick = () => accion({ tipo: 'grabar', encender: !E.obs.grabando }).catch(() => {});
 
   // ---------- nueva cámara ----------
