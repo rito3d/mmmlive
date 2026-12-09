@@ -186,10 +186,22 @@ body:not(.es-video) .solo-video { display: none; }
 .escena .num { position: absolute; left: 5px; top: 5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 7px; background: rgba(255,255,255,.88); color: var(--tinta); font: 700 11px/20px Outfit, sans-serif; text-align: center; }
 .escena .caja { position: relative; }
 .escena .mas { position: absolute; right: 5px; top: 5px; width: 24px; height: 20px; padding: 0; border: 0; border-radius: 7px; background: rgba(255,255,255,.88); color: var(--tinta); font-weight: 700; line-height: 1; }
-.escena .grafs { position: absolute; right: 5px; bottom: 5px; display: flex; gap: 3px; flex-wrap: wrap-reverse; justify-content: flex-end; max-width: calc(100% - 10px); }
-.escena .gb { width: 20px; height: 20px; padding: 0; border-radius: 6px; border: 1px solid rgba(255,255,255,.55); background: rgba(10,20,30,.55); color: #fff; font: 700 10px/1 Outfit, sans-serif; }
-.escena .gb:hover:not(:disabled) { transform: none; background: rgba(10,20,30,.8); }
-.escena .gb.on { background: #ffb547; color: #2a1a05; border-color: #ffe2a8; box-shadow: 0 0 0 2px rgba(255,181,71,.35); }
+/* menú en arco de banners y logo (sale del botoncito ☰ al pasar el mouse) */
+.escena.abierto { z-index: 4; }
+.escena .arco { position: absolute; right: 5px; bottom: 5px; width: 26px; height: 26px; }
+.escena .mango { position: relative; z-index: 2; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 1px solid rgba(255,255,255,.9); background: rgba(255,255,255,.82); backdrop-filter: blur(6px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 2px 8px rgba(10,20,30,.3); transition: transform .3s var(--suave), background .25s; }
+.escena .mango i { display: block; width: 10px; height: 1.5px; border-radius: 1px; background: var(--tinta); transition: transform .3s var(--suave), opacity .2s; }
+.escena .mango b { position: absolute; right: -4px; top: -4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: #ffb547; color: #2a1a05; font: 700 9px/15px Outfit, sans-serif; display: none; box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+.escena .mango.hay b { display: block; }
+.escena.abierto .mango { transform: scale(.9); background: #fff; }
+.escena.abierto .mango i:nth-child(1) { transform: translateY(3.5px) rotate(45deg); }
+.escena.abierto .mango i:nth-child(2) { opacity: 0; }
+.escena.abierto .mango i:nth-child(3) { transform: translateY(-3.5px) rotate(-45deg); }
+.escena .arco .gb { position: absolute; left: -2px; top: -2px; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 0; background: #101a2c; color: #fff; font: 700 13px/1 Outfit, sans-serif; box-shadow: 0 4px 12px rgba(10,20,30,.35), 0 0 0 2px rgba(255,255,255,.85); opacity: 0; pointer-events: none; transform: translate(0, 0) scale(.2); transition: transform .26s var(--suave) calc((3 - var(--i, 0)) * 25ms), opacity .18s calc((3 - var(--i, 0)) * 25ms), background .2s, color .2s; }
+.escena.abierto .arco .gb:not(.fuera) { opacity: 1; pointer-events: auto; transform: translate(var(--x), var(--y)) scale(1); transition: transform .45s cubic-bezier(.34,1.56,.64,1) calc(var(--i, 0) * 45ms), opacity .2s calc(var(--i, 0) * 45ms), background .2s, color .2s; }
+.escena.abierto .arco .gb:not(.fuera):hover { transform: translate(var(--x), var(--y)) scale(1.15); transition-delay: 0s; }
+.escena .arco .gb.on { background: #ffb547; color: #2a1a05; box-shadow: 0 4px 14px rgba(255,140,40,.45), 0 0 0 2px #ffe2a8; }
+.escena .arco .gb.sig { width: 24px; height: 24px; left: 1px; top: 1px; background: #fff; color: var(--tinta); font-size: 13px; }
 .escena .nom { display: flex; align-items: center; gap: 6px; padding: 6px 3px 1px; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; }
 .escena .nom span { overflow: hidden; text-overflow: ellipsis; flex: 1; }
 .escena .nom small { font-size: 10px; font-weight: 700; color: var(--acento); }
@@ -386,10 +398,10 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .escena .mas { transition: transform .2s var(--suave), background .2s; }
 .escena .mas:hover:not(:disabled) { transform: scale(1.12); background: #fff; }
 /* botoncitos de banners: saltan al prenderse */
-.escena .gb { transition: transform .2s var(--suave), background .2s, color .2s; }
-.escena .gb:hover:not(:disabled) { transform: scale(1.15); }
-.escena .gb.on { animation: salto .4s var(--suave); }
+.escena .mango:hover { transform: scale(1.1); }
 @keyframes salto { 40% { transform: scale(1.35); } 70% { transform: scale(.92); } }
 /* efecto elegido e interruptores */
 .transiciones [data-efecto].sel, .duracion button.sel, .estilos button.sel, .esquinas button.sel { animation: salto .35s var(--suave); }
 .interruptor:active::after { width: 26px; }
+.escena .mas { transition: opacity .2s, transform .2s var(--suave), background .2s; }
+.escena.abierto .mas { opacity: 0; pointer-events: none; }

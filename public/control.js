@@ -124,6 +124,7 @@
   const escenas = () => E.obs.escenas || [];
   const medioDe = n => (E.medios || []).find(m => m.escena === n);
   const grafEscena = n => ((E.graficos.escenas || {})[n]) || { permitidos: null, activos: [] };
+  const ARCO_MAX = 4, ARCO_R = 64;   // menú en arco: botones por página y radio
   // botoncitos de una escena: los banners que puede tener (1, 2, 3…) y M = logo mosca
   function botonesGraficos(n) {
     const g = E.graficos, p = grafEscena(n).permitidos;
@@ -148,7 +149,7 @@
           <div class="caja">
             <button class="toca" data-escenatoca="${n}" aria-label="${n}">${vista}<span class="num">${i + 1}</span></button>
             <button class="mas" data-opciones="${n}" aria-label="Opciones de ${n}" title="Opciones">⋯</button>
-            <div class="grafs">${botonesGraficos(c.nombre).map(x => `<button class="gb" data-egraf="${esc(x.id)}" data-eesc="${n}" title="${esc(x.titulo)}" aria-label="${esc(x.titulo)}">${x.txt}</button>`).join('')}</div>
+            ${(bs => bs.length ? `<div class="arco"><button class="mango" data-arco aria-label="Banners y logo de ${n}" aria-expanded="false" title="Banners y logo"><i></i><i></i><i></i><b></b></button>${bs.map((x, k) => `<button class="gb" data-egraf="${esc(x.id)}" data-eesc="${n}" title="${esc(x.titulo)}" aria-label="${esc(x.titulo)}" tabindex="-1">${x.txt}</button>`).join('')}${bs.length > ARCO_MAX ? '<button class="gb sig" data-arcosig tabindex="-1" aria-label="Ver más banners" title="Más">→</button>' : ''}</div>` : '')(botonesGraficos(c.nombre))}
           </div>
           <div class="nom"><span title="${n}">${n}</span><small></small></div>
         </div>`;
@@ -159,9 +160,52 @@
       d.classList.toggle('aire', aire); d.classList.toggle('prox', prox);
       d.querySelector('small').textContent = aire ? 'Al aire' : prox ? 'Próxima' : '';
       const act = grafEscena(n).activos;
-      d.querySelectorAll('.gb').forEach(b => { const si = act.includes(b.dataset.egraf); b.classList.toggle('on', si); b.setAttribute('aria-pressed', String(si)); });
+      d.querySelectorAll('.gb[data-egraf]').forEach(b => { const si = act.includes(b.dataset.egraf); b.classList.toggle('on', si); b.setAttribute('aria-pressed', String(si)); });
+      const m = d.querySelector('.mango');
+      if (m) { const k = d.querySelectorAll('.gb.on').length; m.querySelector('b').textContent = k || ''; m.classList.toggle('hay', k > 0); }
+      colocarArco(d);
     });
   }
+  // ---------- menú en arco de cada escena (banners 1, 2, 3… y M) ----------
+  // Cerrado se ve solo el botoncito ☰ (con un punto naranja si hay banners prendidos).
+  // Al pasar el mouse por la escena los botones salen en arco, uno tras otro.
+  // En la tableta se abre tocando ☰. Con más de ARCO_MAX, la flecha → muestra los siguientes.
+  function colocarArco(d) {
+    const bs = [...d.querySelectorAll('.gb[data-egraf]')], sig = d.querySelector('.sig');
+    if (!bs.length) return;
+    const porPag = sig ? ARCO_MAX - 1 : ARCO_MAX, pags = Math.ceil(bs.length / porPag);
+    const pag = Math.min(+(d.dataset.pag || 0), pags - 1), ver = bs.slice(pag * porPag, pag * porPag + porPag);
+    if (sig) ver.push(sig);
+    // de arriba (85°) hacia la izquierda y un poco abajo (195°), alrededor del botoncito ☰
+    const paso = 110 / (ARCO_MAX - 1);
+    bs.forEach(b => b.classList.add('fuera'));
+    ver.forEach((b, i) => {
+      const a = (85 + i * paso) * Math.PI / 180;
+      b.classList.remove('fuera');
+      b.style.setProperty('--x', (Math.cos(a) * ARCO_R).toFixed(1) + 'px');
+      b.style.setProperty('--y', (-Math.sin(a) * ARCO_R).toFixed(1) + 'px');
+      b.style.setProperty('--i', i);
+    });
+  }
+  const cerrarTimers = new WeakMap();
+  function arco(d, abrir) {
+    if (!d || !d.querySelector('.arco')) return;
+    clearTimeout(cerrarTimers.get(d));
+    if (abrir) document.querySelectorAll('.escena.abierto').forEach(o => o !== d && arco(o, false));
+    d.classList.toggle('abierto', abrir);
+    d.querySelector('.mango').setAttribute('aria-expanded', String(abrir));
+    d.querySelectorAll('.arco .gb:not(.fuera)').forEach(b => { b.tabIndex = abrir ? 0 : -1; });
+  }
+  const contEsc = $('escenas');
+  contEsc.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') arco(e.target.closest('.escena'), true); });
+  contEsc.addEventListener('pointerout', e => {
+    if (e.pointerType !== 'mouse') return;
+    const d = e.target.closest('.escena'); if (!d || d.contains(e.relatedTarget)) return;
+    cerrarTimers.set(d, setTimeout(() => arco(d, false), 220));
+  });
+  contEsc.addEventListener('focusin', e => { if (e.target.closest('.arco') && e.target.matches(':focus-visible')) arco(e.target.closest('.escena'), true); });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.escena.abierto')) document.querySelectorAll('.escena.abierto').forEach(d => arco(d, false)); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.escena.abierto').forEach(d => arco(d, false)); });
   // efecto que usa el botón «Transición» (se recuerda en esta PC o tableta)
   let efecto = 'fundido';
   try { efecto = localStorage.getItem('mmmlive.efecto') || 'fundido'; } catch {}
@@ -401,6 +445,8 @@
       if (n === E.obs.previa && n !== E.obs.programa) return hacerTransicion();   // segundo toque: al aire
       return accion({ tipo: 'previa', escena: n }).catch(() => {});
     }
+    if (t.dataset.arco !== undefined) { const d = t.closest('.escena'); return arco(d, !d.classList.contains('abierto')); }
+    if (t.dataset.arcosig !== undefined) { const d = t.closest('.escena'), n = d.querySelectorAll('.gb[data-egraf]').length; d.dataset.pag = (+(d.dataset.pag || 0) + 1) % Math.ceil(n / (ARCO_MAX - 1)); colocarArco(d); return arco(d, true); }
     if (t.dataset.egraf) return accion({ tipo: 'escenaGrafico', escena: t.dataset.eesc, grafico: t.dataset.egraf }).catch(() => {});
     if (t.dataset.opciones) return abrirEscena(t.dataset.opciones);
     if (t.dataset.efecto) { efecto = t.dataset.efecto; try { localStorage.setItem('mmmlive.efecto', efecto); } catch {} return pintarEfecto(); }
