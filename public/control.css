@@ -406,7 +406,7 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .transiciones [data-efecto].sel, .duracion button.sel, .estilos button.sel, .esquinas button.sel { animation: salto .35s var(--suave); }
 .interruptor:active::after { width: 26px; }
 .escena .mas { transition: opacity .2s, transform .2s var(--suave), background .2s; }
-.escena.abierto .mas { opacity: 0; pointer-events: none; }
+.escena.abierto .mas { z-index: 3; }
 
 /* interruptor OFF / ON de la transmisión (hundido, con luz roja y azul, perilla que se desliza) */
 .vivo-sw { --arrastre: 0; position: relative; width: 236px; height: 54px; padding: 0; border: 0; border-radius: 27px; cursor: pointer; isolation: isolate;

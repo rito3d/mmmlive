@@ -125,7 +125,7 @@
   const escenas = () => E.obs.escenas || [];
   const medioDe = n => (E.medios || []).find(m => m.escena === n);
   const grafEscena = n => ((E.graficos.escenas || {})[n]) || { permitidos: null, activos: [] };
-  const ARCO_MAX = 4, ARCO_R = 64;   // menú en arco: botones por página y radio
+  const ARCO_MAX = 4, ARCO_R = 70;   // menú en arco: botones por página y radio
   // botoncitos de una escena: los banners que puede tener (1, 2, 3…) y M = logo mosca
   function botonesGraficos(n) {
     const g = E.graficos, p = grafEscena(n).permitidos;
@@ -177,11 +177,11 @@
     const porPag = sig ? ARCO_MAX - 1 : ARCO_MAX, pags = Math.ceil(bs.length / porPag);
     const pag = Math.min(+(d.dataset.pag || 0), pags - 1), ver = bs.slice(pag * porPag, pag * porPag + porPag);
     if (sig) ver.push(sig);
-    // de arriba (85°) hacia la izquierda y un poco abajo (195°), alrededor del botoncito ☰
-    const paso = 110 / (ARCO_MAX - 1);
+    // de arriba a la izquierda (120°) hacia abajo a la izquierda (200°): así no tapa ⋯ de arriba a la derecha
+    const paso = 80 / (ARCO_MAX - 1);
     bs.forEach(b => b.classList.add('fuera'));
     ver.forEach((b, i) => {
-      const a = (85 + i * paso) * Math.PI / 180;
+      const a = (120 + i * paso) * Math.PI / 180;
       b.classList.remove('fuera');
       b.style.setProperty('--x', (Math.cos(a) * ARCO_R).toFixed(1) + 'px');
       b.style.setProperty('--y', (-Math.sin(a) * ARCO_R).toFixed(1) + 'px');
@@ -197,10 +197,12 @@
     d.querySelector('.mango').setAttribute('aria-expanded', String(abrir));
     d.querySelectorAll('.arco .gb:not(.fuera)').forEach(b => { b.tabIndex = abrir ? 0 : -1; });
   }
+  let ultimoPuntero = 'mouse';
+  document.addEventListener('pointerdown', e => { ultimoPuntero = e.pointerType || 'mouse'; }, true);
   const contEsc = $('escenas');
-  contEsc.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') arco(e.target.closest('.escena'), true); });
+  contEsc.addEventListener('pointerover', e => { if (e.pointerType !== 'touch') arco(e.target.closest('.escena'), true); });
   contEsc.addEventListener('pointerout', e => {
-    if (e.pointerType !== 'mouse') return;
+    if (e.pointerType === 'touch') return;
     const d = e.target.closest('.escena'); if (!d || d.contains(e.relatedTarget)) return;
     cerrarTimers.set(d, setTimeout(() => arco(d, false), 220));
   });
@@ -497,7 +499,10 @@
       if (n === E.obs.previa && n !== E.obs.programa) return hacerTransicion();   // segundo toque: al aire
       return accion({ tipo: 'previa', escena: n }).catch(() => {});
     }
-    if (t.dataset.arco !== undefined) { const d = t.closest('.escena'); return arco(d, !d.classList.contains('abierto')); }
+    if (t.dataset.arco !== undefined) {   // con mouse ya se abrió al pasar por encima: el toque no lo cierra
+      const d = t.closest('.escena');
+      return arco(d, ultimoPuntero !== 'touch' ? true : !d.classList.contains('abierto'));
+    }
     if (t.dataset.arcosig !== undefined) { const d = t.closest('.escena'), n = d.querySelectorAll('.gb[data-egraf]').length; d.dataset.pag = (+(d.dataset.pag || 0) + 1) % Math.ceil(n / (ARCO_MAX - 1)); colocarArco(d); return arco(d, true); }
     if (t.dataset.apodo) return editarApodo(t);
     if (t.dataset.egraf) return accion({ tipo: 'escenaGrafico', escena: t.dataset.eesc, grafico: t.dataset.egraf }).catch(() => {});
