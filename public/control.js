@@ -150,6 +150,7 @@
           <div class="caja">
             <button class="toca" data-escenatoca="${n}" aria-label="${n}">${vista}<span class="num">${i + 1}</span></button>
             <button class="mas" data-opciones="${n}" aria-label="Opciones de ${n}" title="Opciones">⋯</button>
+            <button class="quitar" data-quitaresc="${n}" aria-label="Quitar ${n}" title="Quitar esta escena"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>
             ${(bs => bs.length ? `<div class="arco"><button class="mango" data-arco aria-label="Banners y logo de ${n}" aria-expanded="false" title="Banners y logo"><i></i><i></i><i></i><b></b></button>${bs.map((x, k) => `<button class="gb" data-egraf="${esc(x.id)}" data-eesc="${n}" title="${esc(x.titulo)}" aria-label="${esc(x.titulo)}" tabindex="-1">${x.txt}</button>`).join('')}${bs.length > ARCO_MAX ? '<button class="gb sig" data-arcosig tabindex="-1" aria-label="Ver más banners" title="Más">→</button>' : ''}</div>` : '')(botonesGraficos(c.nombre))}
           </div>
           <div class="nom"><span title="${n}">${n}</span><i class="foco" aria-hidden="true"><b></b></i><small class="sr"></small></div>
@@ -229,7 +230,8 @@
     if (g.logo && g.logo.archivo) items.push({ id: 'logo', n: 'M', txt: 'Logo mosca' });
     $('escGraficos').innerHTML = items.length ? items.map(x => `<label><input type="checkbox" value="${esc(x.id)}" ${!p || p.includes(x.id) ? 'checked' : ''}><span class="n">${x.n}</span><span>${esc(x.txt)}</span></label>`).join('')
       : '<p class="nota">Todavía no hay banners ni logo. Crea uno con Añadir → Banner.</p>';
-    $('escQuitar').hidden = !(c && c.tipo);
+    $('escQuitar').hidden = false;
+    $('escQuitar').textContent = c && c.tipo ? 'Quitar cámara' : m ? (m.tipo === 'video' ? 'Quitar video' : 'Quitar foto') : 'Quitar escena';
     $('escMedio').hidden = !m;
     $('dlgEscena').showModal();
   }
@@ -239,7 +241,8 @@
     accion({ tipo: 'escenaPermitidos', escena: escenaAbierta, permitidos: marcados.length === todos ? null : marcados }).catch(() => {});
   };
   $('escQuitar').onclick = () => {
-    if (confirm(`¿Quitar la cámara «${escenaAbierta}»? `)) accion({ tipo: 'quitarCamara', escena: escenaAbierta }).then(() => $('dlgEscena').close(), () => {});
+    if (escenaAbierta === E.obs.programa) return aviso('Esa escena está al aire. Primero saca otra al aire y después quítala.');
+    if (confirm(`¿Quitar la escena «${escenaAbierta}»? `)) accion({ tipo: 'quitarEscena', escena: escenaAbierta }).then(() => $('dlgEscena').close(), () => {});
   };
   $('escMedio').onclick = () => { const m = medioDe(escenaAbierta); $('dlgEscena').close(); if (m) abrirMedio(m.id); };
 
@@ -630,6 +633,12 @@
     if (t.dataset.arcosig !== undefined) { const d = t.closest('.escena'), n = d.querySelectorAll('.gb[data-egraf]').length; d.dataset.pag = (+(d.dataset.pag || 0) + 1) % Math.ceil(n / (ARCO_MAX - 1)); colocarArco(d); return arco(d, true); }
     if (t.dataset.apodo) return editarApodo(t);
     if (t.dataset.egraf) return accion({ tipo: 'escenaGrafico', escena: t.dataset.eesc, grafico: t.dataset.egraf }).catch(() => {});
+    if (t.dataset.quitaresc) {
+      const n = t.dataset.quitaresc;
+      if (n === E.obs.programa) return aviso('Esa escena está al aire. Primero saca otra al aire y después quítala.');
+      if (confirm(`¿Quitar «${n}»? `)) accion({ tipo: 'quitarEscena', escena: n }).catch(() => {});
+      return;
+    }
     if (t.dataset.opciones) return abrirEscena(t.dataset.opciones);
     if (t.dataset.efecto) { efecto = t.dataset.efecto; try { localStorage.setItem('mmmlive.efecto', efecto); } catch {} return pintarEfecto(); }
     if (t.dataset.trans) return accion({ tipo: 'transicion', transicion: t.dataset.trans }).catch(() => {});

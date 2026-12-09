@@ -151,6 +151,18 @@ async function accion(a) {
     case 'agregarCamara': return obs.agregarCamara(a.clase, limpio(a.nombre, 40));
     case 'elegirAparato': await obs.elegirAparato(limpio(a.fuente, 200), a.propiedad, limpio(a.valor, 500)); return {};
     case 'quitarCamara': await obs.quitarCamara(limpio(a.escena, 200)); return {};
+    case 'quitarEscena': {   // cámara, foto, video o escena suelta
+      const nombre = limpio(a.escena, 200);
+      const m = ajustes.medios.find(x => x.escena === nombre);
+      if (m) {
+        if (nombre === obs.estado.programa) throw new Error('Esa escena está al aire. Primero saca otra al aire y después quítala.');
+        await obs.quitarMedio(m.escena, m.fuente).catch(() => {});
+        try { fs.unlinkSync(path.join(MEDIOS, m.archivo)); } catch {}
+        guardarAjustes({ medios: ajustes.medios.filter(x => x.id !== m.id) }); enviarMedios();
+      } else await obs.quitarEscena(nombre);
+      if (graficos.escenas && graficos.escenas[nombre]) { delete graficos.escenas[nombre]; guardarGraficos(); enviar('graficos', graficos); }
+      return {};
+    }
     case 'audioVolumen': await obs.volumenAudio(limpio(a.nombre, 200), +a.db); return {};
     case 'audioVer': await obs.verAudio(limpio(a.nombre, 200), !!a.ver); return {};
     case 'audioMudo': await obs.mudoAudio(limpio(a.nombre, 200), !!a.mudo); return {};

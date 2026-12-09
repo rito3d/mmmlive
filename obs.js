@@ -256,6 +256,16 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     await refrescar();
   }
 
+  // quitar una escena cualquiera (no la que está al aire ni la última que queda)
+  async function quitarEscena(nombre) {
+    exige();
+    if (nombre === estado.programa) throw new Error('Esa escena está al aire. Primero saca otra al aire y después quítala.');
+    if (estado.escenas.length <= 1) throw new Error('Es la única escena: no se puede quitar.');
+    if ((leerAjustes().camaras || {})[nombre]) return quitarCamara(nombre);
+    await obs.call('RemoveScene', { sceneName: nombre });
+    await refrescar();
+  }
+
   // ---------- fotos y videos ----------
   async function nombreLibre(base) {
     const { scenes } = await obs.call('GetSceneList');
@@ -389,7 +399,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   }
 
   conectar();
-  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, verAudio, ponerEmision, agregarAudio, quitarAudio, GRAFICOS };
+  return { estado, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, quitarEscena, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, verAudio, ponerEmision, agregarAudio, quitarAudio, GRAFICOS };
 }
 
 module.exports = { crearOBS, GRAFICOS, AYUDANTE, TIPOS_TRANSICION };

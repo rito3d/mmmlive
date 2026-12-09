@@ -533,3 +533,16 @@ ol.pasos { padding-left: 20px; margin: 6px 0; } ol.pasos li { margin: 4px 0; }
 .panel .cab > h2 { margin-right: auto; }
 .panel .cab > h2:has(+ .nota), .panel .cab > h2:has(+ .estilos) { margin-right: 0; }
 .panel .cab > h2 + .nota { margin: 0 auto 0 10px !important; }
+/* la luz del interruptor no se recorta en cuadrado */
+.escena .nom { overflow: visible; }
+.escena .nom span { min-width: 0; }
+.escena .foco { margin-right: 2px; }
+.escena.aire .foco { box-shadow: inset 0 1px 2px rgba(120,0,0,.3), 0 0 8px 1px rgba(255,80,50,.55); }
+@keyframes luzAire { 50% { box-shadow: inset 0 1px 2px rgba(120,0,0,.3), 0 0 12px 3px rgba(255,80,50,.6); } }
+/* botón para quitar la escena: arriba, al lado del número; se ve al pasar el mouse (en la tableta, siempre) */
+.escena .quitar { position: absolute; left: 31px; top: 5px; width: 22px; height: 20px; padding: 0; border: 0; border-radius: 7px; display: flex; align-items: center; justify-content: center;
+  color: #b42318; background: linear-gradient(180deg, #fff, #f2eef0); box-shadow: 0 3px 6px rgba(20,30,60,.25), inset 0 1px 0 #fff; opacity: 0; transition: opacity .2s, transform .2s var(--suave); z-index: 2; }
+.escena:hover .quitar, .escena .quitar:focus-visible { opacity: 1; }
+.escena .quitar:hover:not(:disabled) { transform: scale(1.12); background: #fff; }
+.escena.aire .quitar { display: none; }
+@media (hover: none) { .escena .quitar { opacity: .9; } }
