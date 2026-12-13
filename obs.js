@@ -20,6 +20,7 @@ const TIPOS_TRANSICION = {
 const TIPOS_CAMARA = {
   celular: { kind: 'ffmpeg_source' },
   hdmi: { kind: 'dshow_input', lista: 'video_device_id' },
+  usb: { kind: 'dshow_input', lista: 'video_device_id' },   // webcam o cámara con capturadora USB
   ndi: { kind: 'ndi_source', lista: 'ndi_source_name' }
 };
 
@@ -239,7 +240,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     if (!def) throw new Error('Tipo de cámara desconocido.');
     const { scenes } = await obs.call('GetSceneList');
     const usados = new Set(scenes.map(s => s.sceneName));
-    const base = (String(nombreQuerido || '').trim() || { celular: 'Celular', hdmi: 'Cámara HDMI', ndi: 'Cámara NDI' }[tipo]).slice(0, 40);
+    const base = (String(nombreQuerido || '').trim() || { celular: 'Celular', hdmi: 'Cámara HDMI', ndi: 'Cámara NDI', usb: 'Cámara' }[tipo]).slice(0, 40);
     let nombre = base, n = 2;
     while (usados.has(nombre)) nombre = `${base} ${n++}`;
 
@@ -253,7 +254,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
       info.puerto = p;
       inputSettings = { is_local_file: false, input: `srt://0.0.0.0:${p}?mode=listener`, input_format: 'mpegts', reconnect_delay_sec: 2, restart_on_activate: false, close_when_inactive: false, hw_decode: true, buffering_mb: 1 };
     }
-    const fuente = `${nombre} (${{ celular: 'SRT', hdmi: 'HDMI', ndi: 'NDI' }[tipo]})`;
+    const fuente = `${nombre} (${{ celular: 'SRT', hdmi: 'HDMI', ndi: 'NDI', usb: 'USB' }[tipo]})`;
     await obs.call('CreateScene', { sceneName: nombre });
     const { sceneItemId } = await obs.call('CreateInput', { sceneName: nombre, inputName: fuente, inputKind: def.kind, inputSettings });
     // que llene la pantalla
@@ -267,22 +268,75 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
     info.fuente = fuente;
     camaras[nombre] = info;
     guardarAjustes({ camaras });
-    // para HDMI y NDI: lista para elegir el aparato
-    let opciones = [];
-    if (def.lista) {
-      try {
-        const r = await obs.call('GetInputPropertiesListPropertyItems', { inputName: fuente, propertyName: def.lista });
-        opciones = r.propertyItems.filter(x => x.itemEnabled !== false).map(x => ({ nombre: x.itemName, valor: x.itemValue }));
-      } catch { opciones = []; }
-    }
+    // para HDMI, USB y NDI: lista para elegir el aparato
+    const opciones = def.lista ? await listaAparatos(fuente, def.lista) : [];
     await refrescar();
     return { nombre, fuente, puerto: info.puerto || null, opciones, lista: def.lista || null };
   }
 
-  async function elegirAparato(fuente, propiedad, valor) {
+  // lista de aparatos (cámaras, capturadoras, NDI). Windows a veces tarda en mostrarlos: se reintenta.
+  async function listaAparatos(fuente, propiedad, intentos = 3) {
+    for (let i = 0; i < intentos; i++) {
+      try {
+        const r = await obs.call('GetInputPropertiesListPropertyItems', { inputName: fuente, propertyName: propiedad });
+        const l = r.propertyItems.filter(x => x.itemEnabled !== false && x.itemValue !== '').map(x => ({ nombre: x.itemName, valor: x.itemValue }));
+        if (l.length) return l;
+      } catch {}
+      if (i < intentos - 1) await new Promise(r => setTimeout(r, 700));
+    }
+    return [];
+  }
+
+  // aparatos de una cámara que ya existe, para cambiarla o volver a buscar
+  async function aparatosDe(escena) {
+    exige();
+    const info = (leerAjustes().camaras || {})[escena];
+    const def = info && TIPOS_CAMARA[info.tipo];
+    if (!def || !def.lista) throw new Error('Esta escena no tiene un aparato que elegir.');
+    const opciones = await listaAparatos(info.fuente, def.lista);
+    let actual = '', resolucion = '';
+    try {
+      const { inputSettings: s } = await obs.call('GetInputSettings', { inputName: info.fuente });
+      actual = s[def.lista] || '';
+      if (s.res_type === 1 && s.resolution) resolucion = s.resolution;
+    } catch {}
+    return { nombre: escena, fuente: info.fuente, lista: def.lista, opciones, actual, resolucion, tipo: info.tipo };
+  }
+
+  async function elegirAparato(fuente, propiedad, valor, resolucion) {
     exige();
     if (!['video_device_id', 'ndi_source_name', 'device_id'].includes(propiedad)) throw new Error('Propiedad no permitida.');
-    await obs.call('SetInputSettings', { inputName: fuente, inputSettings: { [propiedad]: valor } });
+    const ajuste = { [propiedad]: valor };
+    // cámaras USB y capturadoras: algunas salen en negro con el formato automático; se puede fijar la resolución
+    if (propiedad === 'video_device_id' && resolucion !== undefined) {
+      if (/^\d{3,4}x\d{3,4}$/.test(resolucion)) Object.assign(ajuste, { res_type: 1, resolution: resolucion, video_format: 0 });
+      else Object.assign(ajuste, { res_type: 0 });
+    }
+    // una capturadora solo la puede abrir una fuente: si otra cámara ya la tenía, se la quitamos (si no, sale negra)
+    let aviso = '';
+    if (propiedad === 'video_device_id' && valor) {
+      const { inputs } = await obs.call('GetInputList', { inputKind: 'dshow_input' }).catch(() => ({ inputs: [] }));
+      const otras = [];
+      for (const i of inputs) {
+        if (i.inputName === fuente) continue;
+        const { inputSettings: s } = await obs.call('GetInputSettings', { inputName: i.inputName }).catch(() => ({ inputSettings: {} }));
+        if (s.video_device_id === valor) {
+          await obs.call('SetInputSettings', { inputName: i.inputName, inputSettings: { video_device_id: '' } }).catch(() => {});
+          otras.push(i.inputName.replace(/ \((HDMI|USB)\)$/, ''));
+        }
+      }
+      if (otras.length) aviso = `Esa capturadora la tenía «${otras.join('», «')}». Ahora es de esta cámara.`;
+    }
+    await obs.call('SetInputSettings', { inputName: fuente, inputSettings: ajuste });
+    return { aviso };
+  }
+
+  // apagar y prender la cámara (cuando se queda en negro)
+  async function reiniciarAparato(fuente) {
+    exige();
+    await obs.call('SetInputSettings', { inputName: fuente, inputSettings: { active: false } });
+    await new Promise(r => setTimeout(r, 800));
+    await obs.call('SetInputSettings', { inputName: fuente, inputSettings: { active: true } });
   }
 
   async function quitarCamara(nombre) {
@@ -476,7 +530,7 @@ function crearOBS({ urlGraficos, alCambio, leerAjustes, guardarAjustes, alTermin
   }
 
   conectar();
-  return { estado, agregarMusica, accionFuente, controlMedio, renombrarEscena, ponerPrevia, transicion, agregarCamara, elegirAparato, quitarCamara, quitarEscena, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, verAudio, ponerEmision, agregarAudio, quitarAudio, GRAFICOS };
+  return { estado, agregarMusica, accionFuente, controlMedio, renombrarEscena, ponerPrevia, transicion, agregarCamara, aparatosDe, elegirAparato, reiniciarAparato, quitarCamara, quitarEscena, vivo, grabar, captura, reconectar, refrescar, agregarMedio, quitarMedio, bucleMedio, volverAnterior, volumenAudio, mudoAudio, verAudio, ponerEmision, agregarAudio, quitarAudio, GRAFICOS };
 }
 
 module.exports = { crearOBS, GRAFICOS, AYUDANTE, TIPOS_TRANSICION };

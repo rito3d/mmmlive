@@ -34,6 +34,7 @@
   function infoCamara(c) {
     if (c.tipo === 'celular') return `Celular por SRT, puerto ${c.puerto}`;
     if (c.tipo === 'hdmi') return 'HDMI con capturadora';
+    if (c.tipo === 'usb') return 'Cámara USB o capturadora';
     if (c.tipo === 'ndi') return 'Cámara por NDI';
     return 'Escena';
   }
@@ -244,6 +245,7 @@
     $('escQuitar').hidden = false;
     $('escQuitar').ponerTexto(c && c.tipo ? 'Quitar cámara' : m ? (m.tipo === 'video' ? 'Quitar video' : 'Quitar foto') : 'Quitar escena');
     $('escMedio').hidden = !m;
+    $('escAparato').hidden = !(c && ['usb', 'hdmi', 'ndi'].includes(c.tipo));
     $('dlgEscena').showModal();
   }
   $('escGraficos').onchange = () => {
@@ -253,6 +255,10 @@
   };
   mantener($('escQuitar'), () => accion({ tipo: 'quitarEscena', escena: escenaAbierta }), () => $('dlgEscena').close(),
     () => escenaAbierta === E.obs.programa ? (aviso('Esa escena está al aire. Primero saca otra al aire y después quítala.'), false) : true);
+  $('escAparato').onclick = async () => {
+    const n = escenaAbierta;
+    try { const r = await accion({ tipo: 'aparatos', escena: n }); $('dlgEscena').close(); mostrarListo(Object.assign(r, { existente: true })); } catch {}
+  };
   $('escMedio').onclick = () => { const m = medioDe(escenaAbierta); $('dlgEscena').close(); if (m) abrirMedio(m.id); };
 
   // ---------- botones de vidrio ahumado (referencia del usuario: «Hold to Delete», «Liquid Copy», «Voice Note») ----------
@@ -929,7 +935,7 @@
   let claseNueva = 'celular';
   function abrirNuevaCamara(clase) {
     claseNueva = clase;
-    $('dlgCamTitulo').textContent = { celular: 'Nuevo celular (SRT)', hdmi: 'Nueva cámara HDMI', ndi: 'Nueva cámara NDI', audio: 'Nuevo micrófono o consola' }[clase];
+    $('dlgCamTitulo').textContent = { celular: 'Nuevo celular (SRT)', usb: 'Nueva cámara', hdmi: 'Nueva cámara HDMI', ndi: 'Nueva cámara NDI', audio: 'Nuevo micrófono o consola' }[clase];
     $('camNombre').value = clase === 'audio' ? 'Consola' : '';
     $('dlgCamara').showModal(); $('camNombre').focus();
   }
@@ -951,20 +957,34 @@
         ${ips.map(ip => botonCopiar('srt://' + ip + ':' + r.puerto)).join('')}
         <p class="nota">Modo «Caller», latencia 300 ms. Si hay varias direcciones, usa la del mismo WiFi que el celular.</p>`;
     } else if (r.lista) {
+      const video = r.lista === 'video_device_id';
+      const que = r.audio ? 'micrófono o consola' : r.lista === 'ndi_source_name' ? 'cámara NDI' : 'cámara o capturadora';
       h = r.opciones.length
-        ? `<label for="aparato">¿Qué ${r.audio ? 'micrófono o consola' : r.lista === 'ndi_source_name' ? 'cámara NDI' : 'capturadora'} es?</label>
-           <select id="aparato">${r.opciones.map(o => `<option value="${esc(o.valor)}">${esc(o.nombre)}</option>`).join('')}</select>`
+        ? `<label for="aparato">¿Qué ${que} es?</label>
+           <select id="aparato">${r.opciones.map(o => `<option value="${esc(o.valor)}"${o.valor === r.actual ? ' selected' : ''}>${esc(o.nombre)}</option>`).join('')}</select>`
         : r.audio ? '<p>Windows no muestra ninguna entrada de audio. Conecta la consola o el micrófono por USB y vuelve a intentarlo.</p>'
-        : `<p>No se encontraron ${r.lista === 'ndi_source_name' ? 'cámaras NDI (hace falta tener instalado NDI y DistroAV)' : 'capturadoras conectadas'}. Conéctala y vuelve a agregarla.</p>`;
+        : r.lista === 'ndi_source_name' ? '<p>No se encontraron cámaras NDI (hace falta tener instalado NDI y DistroAV).</p>'
+        : '<p>No se encontró ninguna cámara ni capturadora. Conéctala por USB, espera unos segundos y toca «Buscar otra vez».</p>';
+      if (video && r.opciones.length) h += `<label for="resolucion">Resolución</label>
+           <select id="resolucion"><option value="">Automática</option>${['1920x1080', '1280x720', '3840x2160'].map(x => `<option value="${x}"${x === r.resolucion ? ' selected' : ''}>${x.replace('x', ' × ')}</option>`).join('')}</select>
+           <p class="nota">¿Se ve negra? Elige <b>1920 × 1080</b> y toca «Reiniciar cámara». Una capturadora solo la puede usar un programa a la vez: cierra vMix, Elgato Studio, Camera Hub, Zoom u OBS (o quita ahí la cámara) y toca «Reiniciar cámara».</p>`;
+      if (!r.audio && r.nombre) h += `<div class="botones" style="justify-content:flex-start;margin-top:8px"><button class="b pildora" id="aparatoBuscar">Buscar otra vez</button>${video && r.opciones.length ? '<button class="b pildora" id="aparatoReiniciar">Reiniciar cámara</button>' : ''}</div>`;
     }
-    $('listoTitulo').textContent = r.audio ? `«${r.nombre}» lista` : `«${r.nombre}» agregada`;
+    $('listoTitulo').textContent = r.audio ? `«${r.nombre}» lista` : r.existente ? `«${r.nombre}»` : `«${r.nombre}» agregada`;
     if (r.audio && r.opciones && r.opciones.length) h += '<p class="nota">Suena en todas las cámaras. Sube o baja su volumen en «Audio».</p>';
     $('listoCuerpo').innerHTML = h;
-    const sel = $('aparato');
+    const sel = $('aparato'), res = $('resolucion');
     if (sel) {
-      const elegir = () => accion({ tipo: 'elegirAparato', fuente: r.fuente, propiedad: r.lista, valor: sel.value }).catch(() => {});
-      sel.onchange = elegir; elegir();
+      const elegir = () => accion(Object.assign({ tipo: 'elegirAparato', fuente: r.fuente, propiedad: r.lista, valor: sel.value }, res ? { resolucion: res.value } : {})).catch(() => {});
+      sel.onchange = elegir; if (res) res.onchange = elegir;
+      if (!r.existente || !r.actual) elegir();
     }
+    if ($('aparatoBuscar')) $('aparatoBuscar').onclick = async () => {
+      $('aparatoBuscar').disabled = true;
+      try { const n = await accion({ tipo: 'aparatos', escena: r.nombre }); mostrarListo(Object.assign(n, { existente: true })); } catch { $('aparatoBuscar').disabled = false; }
+    };
+    if ($('aparatoReiniciar')) $('aparatoReiniciar').onclick = () => accion({ tipo: 'reiniciarAparato', fuente: r.fuente }).then(() => aviso('Cámara reiniciada'), () => {});
+    if ($('dlgListo').open) return;
     $('dlgListo').showModal();
   }
 

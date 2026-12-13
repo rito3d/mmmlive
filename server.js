@@ -192,7 +192,9 @@ async function accion(a) {
     }
     case 'grabar': await obs.grabar(!!a.encender); return {};
     case 'agregarCamara': return obs.agregarCamara(a.clase, limpio(a.nombre, 40));
-    case 'elegirAparato': await obs.elegirAparato(limpio(a.fuente, 200), a.propiedad, limpio(a.valor, 500)); return {};
+    case 'elegirAparato': return obs.elegirAparato(limpio(a.fuente, 200), a.propiedad, limpio(a.valor, 500), a.resolucion === undefined ? undefined : limpio(a.resolucion, 12));
+    case 'aparatos': return obs.aparatosDe(limpio(a.escena, 200));
+    case 'reiniciarAparato': await obs.reiniciarAparato(limpio(a.fuente, 200)); return {};
     case 'quitarCamara': await obs.quitarCamara(limpio(a.escena, 200)); return {};
     case 'renombrarEscena': {
       const viejo = limpio(a.escena, 200), nuevo = limpio(a.nuevo, 60);
